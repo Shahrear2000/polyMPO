@@ -120,6 +120,8 @@ namespace polyMPO{
     iceVolumeCategory_  = MeshFView<MeshF_IceVolumeCategory>(meshFields2TypeAndString.at(MeshF_IceVolumeCategory).second, numElms_, nIceCategories);
     snowVolumeCategory_ = MeshFView<MeshF_SnowVolumeCategory>(meshFields2TypeAndString.at(MeshF_SnowVolumeCategory).second, numElms_, nIceCategories);
 
+    divShear_ = MeshFView<MeshF_DivShear>(meshFields2TypeAndString.at(MeshF_DivShear).second, numElms_, 2);
+    ridge_    = MeshFView<MeshF_Ridge>(meshFields2TypeAndString.at(MeshF_Ridge).second, numElms_, 2);
   }
 
   void Mesh::computeRotLatLonIncr(){

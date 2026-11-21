@@ -28,6 +28,8 @@ template <> const MaterialPointSlice meshFieldIndexToMPSlice < MeshF_IceAreaCate
 template <> const MaterialPointSlice meshFieldIndexToMPSlice < MeshF_IceVolumeCategory  > = MPF_IceVolumeCategory;
 template <> const MaterialPointSlice meshFieldIndexToMPSlice < MeshF_SnowVolumeCategory > = MPF_SnowVolumeCategory;
 
+template <> const MaterialPointSlice meshFieldIndexToMPSlice < MeshF_Ridge              > = MPF_Ridge;
+
 template <MaterialPointSlice>
 const MeshFieldIndex MPSliceToMeshFieldIndex;
 template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_OpenWaterArea      > = MeshF_OpenWaterArea;
@@ -39,6 +41,8 @@ template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_AirStressCell    
 template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_IceAreaCategory    > = MeshF_IceAreaCategory;
 template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_IceVolumeCategory  > = MeshF_IceVolumeCategory;
 template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_SnowVolumeCategory > = MeshF_SnowVolumeCategory;
+
+template <> const MeshFieldIndex MPSliceToMeshFieldIndex < MPF_Ridge              > = MeshF_Ridge;
 
 #define maxMPsPerElm 8
 
@@ -313,6 +317,7 @@ class MPMesh{
                               const int krdgRedist, const double Pstar, const double Cstar,
                               const double Cf, const double Cp, const double muRdg,
                               const double puny);
+    void calculateFinalDivergenceShear(const int useColumnPhysics, const int zeroRidgeShear);
     void calculateStressDivergence();
 
     //Prints the selected halo-exchange path once, on rank 0

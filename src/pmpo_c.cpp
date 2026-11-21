@@ -835,6 +835,59 @@ void polympo_calculateIceStrength_f(MPMesh_ptr p_mpmesh, const int mode,
                                Pstar, Cstar, Cf, Cp, muRdg, puny);
 }
 
+void polympo_calculateFinalDivergenceShear_f(MPMesh_ptr p_mpmesh, const int useColumnPhysics, const int zeroRidgeShear){
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = ((polyMPO::MPMesh*)p_mpmesh);
+  mpMesh->calculateFinalDivergenceShear(useColumnPhysics, zeroRidgeShear);
+}
+
+void polympo_getRidgeMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* ridgeConvergenceMPHost, double* ridgeShearMPHost){
+  Kokkos::Timer timer;
+  checkMPMeshValid(p_mpmesh);
+  auto p_MPs = ((polyMPO::MPMesh*)p_mpmesh)->p_MPs;
+  PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
+  auto mpRidge = p_MPs->getData<polyMPO::MPF_Ridge>();
+  auto mpAppID = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
+  Kokkos::View<double*> convCopy("ridgeConvergenceCopy", numMPs);
+  Kokkos::View<double*> shearCopy("ridgeShearCopy", numMPs);
+  auto getMPRidge = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      convCopy(mpAppID(mp))  = mpRidge(mp,0);
+      shearCopy(mpAppID(mp)) = mpRidge(mp,1);
+    }
+  };
+  p_MPs->parallel_for(getMPRidge, "getRidgeMP");
+  kkDblViewHostU convHost(ridgeConvergenceMPHost, numMPs);
+  kkDblViewHostU shearHost(ridgeShearMPHost, numMPs);
+  Kokkos::deep_copy(convHost, convCopy);
+  Kokkos::deep_copy(shearHost, shearCopy);
+  pumipic::RecordTime("PolyMPO_getRidgeMP", timer.seconds());
+}
+
+void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  auto field   = p_mesh->getMeshField<polyMPO::MeshF_DivShear>();
+  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
+  for(int i=0; i<nCells; i++){
+    divergenceHost[i] = h_field(i,0);
+    shearHost[i]      = h_field(i,1);
+  }
+}
+
+void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  auto field   = p_mesh->getMeshField<polyMPO::MeshF_Ridge>();
+  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
+  for(int i=0; i<nCells; i++){
+    ridgeConvergenceHost[i] = h_field(i,0);
+    ridgeShearHost[i]       = h_field(i,1);
+  }
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;

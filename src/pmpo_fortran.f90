@@ -452,6 +452,37 @@ module polympo
     real(c_double), value :: Pstar, Cstar, Cf, Cp, muRdg, puny
   end subroutine
 
+  subroutine polympo_calculateFinalDivergenceShear(mpMesh, useColumnPhysics, zeroRidgeShear) &
+             bind(C, NAME='polympo_calculateFinalDivergenceShear_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: useColumnPhysics, zeroRidgeShear
+  end subroutine
+
+  subroutine polympo_getRidgeMP(mpMesh, numMPs, ridgeConvergenceMP, ridgeShearMP) &
+             bind(C, NAME='polympo_getRidgeMP_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: numMPs
+    type(c_ptr), value :: ridgeConvergenceMP, ridgeShearMP
+  end subroutine
+
+  subroutine polympo_getDivergenceShearCell(mpMesh, nCells, divergence, shear) &
+             bind(C, NAME='polympo_getDivergenceShearCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: divergence, shear
+  end subroutine
+
+  subroutine polympo_getRidgeCell(mpMesh, nCells, ridgeConvergence, ridgeShear) &
+             bind(C, NAME='polympo_getRidgeCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: ridgeConvergence, ridgeShear
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding

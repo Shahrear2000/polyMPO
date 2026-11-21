@@ -54,7 +54,9 @@ enum MeshFieldIndex{
     MeshF_AirStressCell,
     MeshF_IceAreaCategory,
     MeshF_IceVolumeCategory,
-    MeshF_SnowVolumeCategory
+    MeshF_SnowVolumeCategory,
+    MeshF_DivShear,
+    MeshF_Ridge
 };
 
 enum MeshFieldType{
@@ -102,6 +104,8 @@ template <> struct meshFieldToType < MeshF_AirStressCell     > { using type = Ko
 template <> struct meshFieldToType < MeshF_IceAreaCategory   > { using type = Kokkos::View<double**>; };
 template <> struct meshFieldToType < MeshF_IceVolumeCategory > { using type = Kokkos::View<double**>; };
 template <> struct meshFieldToType < MeshF_SnowVolumeCategory> { using type = Kokkos::View<double**>; };
+template <> struct meshFieldToType < MeshF_DivShear          > { using type = Kokkos::View<double**>; };
+template <> struct meshFieldToType < MeshF_Ridge             > { using type = Kokkos::View<double**>; };
 
 template <MeshFieldIndex index>
 using MeshFView = typename meshFieldToType<index>::type;
@@ -145,7 +149,9 @@ const std::map<MeshFieldIndex, std::pair<MeshFieldType, std::string>> meshFields
         {MeshF_AirStressCell,    {MeshFType_ElmBased,"MeshField_AirStressCell"}},
         {MeshF_IceAreaCategory,  {MeshFType_ElmBased,"MeshField_IceAreaCategory"}},
         {MeshF_IceVolumeCategory,{MeshFType_ElmBased,"MeshField_IceVolumeCategory"}},
-        {MeshF_SnowVolumeCategory,{MeshFType_ElmBased,"MeshField_SnowVolumeCategory"}}
+        {MeshF_SnowVolumeCategory,{MeshFType_ElmBased,"MeshField_SnowVolumeCategory"}},
+        {MeshF_DivShear,         {MeshFType_ElmBased,"MeshField_DivShear"}},
+        {MeshF_Ridge,            {MeshFType_ElmBased,"MeshField_Ridge"}}
 };
 
 enum mesh_type {mesh_unrecognized_lower = -1,
@@ -216,6 +222,8 @@ class Mesh {
     MeshFView<MeshF_IceAreaCategory> iceAreaCategory_;
     MeshFView<MeshF_IceVolumeCategory> iceVolumeCategory_;
     MeshFView<MeshF_SnowVolumeCategory> snowVolumeCategory_;
+    MeshFView<MeshF_DivShear> divShear_;
+    MeshFView<MeshF_Ridge> ridge_;
 
     bool isRotatedFlag = false;
     double elasticTimeStep_;
@@ -447,6 +455,12 @@ auto Mesh::getMeshField(){
     }
     else if constexpr (index==MeshF_SnowVolumeCategory){
         return snowVolumeCategory_;
+    }
+    else if constexpr (index==MeshF_DivShear){
+        return divShear_;
+    }
+    else if constexpr (index==MeshF_Ridge){
+        return ridge_;
     }
     fprintf(stderr,"Mesh Field Index error!\n");
     exit(1);

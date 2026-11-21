@@ -45,7 +45,7 @@ void constitutive_linear(const Vec3d& strain, Vec3d& stress){
   stress[2] = lambda * strain[2];
 }
 
-// ---------------- Ice strength (port of seaice_mpm_ice_strength / icepack_ice_strength) ----------------
+// ---------------- Ice strength ----------------
 enum IceStrengthMode {
   ICE_STRENGTH_MPAS_HIBLER = 0,  // no column physics, or no vertical thermo; no solveStress mask
   ICE_STRENGTH_ICEPACK     = 1   // icepack_ice_strength; 0 where solveStress /= 1
@@ -155,6 +155,23 @@ double iceStrengthMP(const int solveStress,
   const double aice0 = Kokkos::max(1.0 - aice, 0.0);   // open water, as in icepack_aggregate
   if(p.kstrength == 1) return iceStrengthRothrock<NCAT>(aice0, aicen, vicen, p);
   return iceStrengthHibler(aice, vice, p.Pstar, p.Cstar);
+}
+
+// ---------------- Final divergence/shear ----------------
+KOKKOS_INLINE_FUNCTION
+void finalDivergenceShearMP(const double e11, const double e22, const double e12,
+                            const bool zeroRidgeShear,
+                            double& divergence, double& shear,
+                            double& ridgeConvergence, double& ridgeShear){
+  const double strainDivergence = e11 + e22;
+  const double strainTension    = e11 - e22;
+  const double strainShearing   = e12 * 2.0;
+  const double Delta = Kokkos::sqrt(strainDivergence*strainDivergence +
+                       (strainTension*strainTension + strainShearing*strainShearing) / eccentricitySquared);
+  divergence       = strainDivergence;
+  shear            = Kokkos::sqrt(strainTension*strainTension + strainShearing*strainShearing);
+  ridgeConvergence = -Kokkos::min(strainDivergence, 0.0);
+  ridgeShear       = zeroRidgeShear ? 0.0 : 0.5 * (Delta - Kokkos::fabs(strainDivergence));  // 0 for decohesion/bbm
 }
 
 }

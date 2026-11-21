@@ -126,6 +126,56 @@ void MPMesh::calculateIceStrength(const int mode, const int kstrength, const int
   pumipic::RecordTime("Ice_Strength" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateFinalDivergenceShear(const int useColumnPhysics, const int zeroRidgeShear){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  const int  nElms     = p_mesh->getNumElements();
+  const bool doRidging = (useColumnPhysics != 0);
+  const bool zeroShear = (zeroRidgeShear != 0);
+  //MeshFields
+  auto divShear = p_mesh->getMeshField<polyMPO::MeshF_DivShear>();
+  Kokkos::deep_copy(divShear, 0.0);
+  Kokkos::View<int*> nMPsPerCell("nMPsPerCell", nElms);
+  //MPFields
+  auto MPsStrainRate = p_MPs->getData<polyMPO::MPF_Strain_Rate>();
+  auto MPsRidge      = p_MPs->getData<polyMPO::MPF_Ridge>();
+
+  auto setMPDivShear = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      double div, shr, rConv, rShear;
+      finalDivergenceShearMP(MPsStrainRate(mp,0), MPsStrainRate(mp,1), MPsStrainRate(mp,2),
+                             zeroShear, div, shr, rConv, rShear);
+      Kokkos::atomic_add(&divShear(elm,0), div);
+      Kokkos::atomic_add(&divShear(elm,1), shr);
+      Kokkos::atomic_increment(&nMPsPerCell(elm));
+      if(doRidging){
+        MPsRidge(mp,0) = rConv;
+        MPsRidge(mp,1) = rShear;
+      }
+    }
+  };
+  p_MPs->parallel_for(setMPDivShear, "setMPDivShear");
+
+  // cell average, then units for comparison to CICE
+  Kokkos::parallel_for("finalDivShearCell", nElms, KOKKOS_LAMBDA(const int elm){
+    if(nMPsPerCell(elm) > 0){
+      divShear(elm,0) = divShear(elm,0) / (double)nMPsPerCell(elm);
+      divShear(elm,1) = divShear(elm,1) / (double)nMPsPerCell(elm);
+    }
+    divShear(elm,0) = divShear(elm,0) * 100.0 * 86400.0;
+    divShear(elm,1) = divShear(elm,1) * 100.0 * 86400.0;
+  });
+
+  // particle -> cell mapping of ridging fields
+  if(doRidging) mapMPsToCells<MPF_Ridge>();
+
+  Kokkos::fence();
+  pumipic::RecordTime("Final_Div_Shear" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calculateStressDivergence(){
 
   Kokkos::Timer timer;

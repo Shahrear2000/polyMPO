@@ -51,7 +51,8 @@ enum MaterialPointSlice {
   MPF_IceAreaCategory,
   MPF_IceVolumeCategory,
   MPF_SnowVolumeCategory,
-  MPF_OceanStress
+  MPF_OceanStress,
+  MPF_Ridge
 };
 
 enum Operating_Mode{
@@ -91,6 +92,7 @@ template <> struct mpSliceToMeshField < MPF_IceAreaCategory     > { using type =
 template <> struct mpSliceToMeshField < MPF_IceVolumeCategory   > { using type = double[nIceCategories]; };
 template <> struct mpSliceToMeshField < MPF_SnowVolumeCategory  > { using type = double[nIceCategories]; };
 template <> struct mpSliceToMeshField < MPF_OceanStress         > { using type = vec2d_t; };
+template <> struct mpSliceToMeshField < MPF_Ridge               > { using type = double[2]; };
 
 template <MaterialPointSlice slice> 
 static constexpr int mpSliceToNumEntries() {
@@ -137,7 +139,8 @@ typedef MemberTypes<mpSliceToMeshField < MPF_Status              >::type,
                     mpSliceToMeshField < MPF_IceAreaCategory     >::type,
                     mpSliceToMeshField < MPF_IceVolumeCategory   >::type,
                     mpSliceToMeshField < MPF_SnowVolumeCategory  >::type,
-                    mpSliceToMeshField < MPF_OceanStress         >::type
+                    mpSliceToMeshField < MPF_OceanStress         >::type,
+                    mpSliceToMeshField < MPF_Ridge               >::type
                     >MaterialPointTypes;
 typedef ps::ParticleStructure<MaterialPointTypes> PS;
 
