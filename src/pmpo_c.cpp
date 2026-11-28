@@ -844,12 +844,20 @@ void polympo_calculateFinalDivergenceShear_f(MPMesh_ptr p_mpmesh, const int useC
 void polympo_getRidgeMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* ridgeConvergenceMPHost, double* ridgeShearMPHost){
   Kokkos::Timer timer;
   checkMPMeshValid(p_mpmesh);
-  auto p_MPs = ((polyMPO::MPMesh*)p_mpmesh)->p_MPs;
+  auto mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_MPs  = mpMesh->p_MPs;
   PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
+
+  // grow only when needed (particle count changes with migration/freeze-melt)
+  if(mpMesh->fdsMPCopy0.extent(0) < (size_t)numMPs){
+    mpMesh->fdsMPCopy0 = Kokkos::View<double*>("fdsMPCopy0", numMPs);
+    mpMesh->fdsMPCopy1 = Kokkos::View<double*>("fdsMPCopy1", numMPs);
+  }
+  auto convCopy  = Kokkos::subview(mpMesh->fdsMPCopy0, std::make_pair(0, numMPs));
+  auto shearCopy = Kokkos::subview(mpMesh->fdsMPCopy1, std::make_pair(0, numMPs));
+
   auto mpRidge = p_MPs->getData<polyMPO::MPF_Ridge>();
   auto mpAppID = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
-  Kokkos::View<double*> convCopy("ridgeConvergenceCopy", numMPs);
-  Kokkos::View<double*> shearCopy("ridgeShearCopy", numMPs);
   auto getMPRidge = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
     if(mask){
       convCopy(mpAppID(mp))  = mpRidge(mp,0);
@@ -866,26 +874,154 @@ void polympo_getRidgeMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* ridgeCo
 
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost){
   checkMPMeshValid(p_mpmesh);
-  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  auto mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_mesh = mpMesh->p_mesh;
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
-  auto field   = p_mesh->getMeshField<polyMPO::MeshF_DivShear>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    divergenceHost[i] = h_field(i,0);
-    shearHost[i]      = h_field(i,1);
+
+  //reuse cell-sized device buffers (allocated once)
+  if(mpMesh->fdsCellCopy0.extent(0) != (size_t)nCells){
+    mpMesh->fdsCellCopy0 = Kokkos::View<double*>("fdsCellCopy0", nCells);
+    mpMesh->fdsCellCopy1 = Kokkos::View<double*>("fdsCellCopy1", nCells);
   }
+  auto divCopy   = mpMesh->fdsCellCopy0;
+  auto shearCopy = mpMesh->fdsCellCopy1;
+  auto field = p_mesh->getMeshField<polyMPO::MeshF_DivShear>();
+  Kokkos::parallel_for("getDivergenceShearCell", nCells, KOKKOS_LAMBDA(const int i){
+    divCopy(i)   = field(i,0);
+    shearCopy(i) = field(i,1);
+  });
+  kkDblViewHostU divHost(divergenceHost, nCells);
+  kkDblViewHostU shrHost(shearHost, nCells);
+  Kokkos::deep_copy(divHost, divCopy);
+  Kokkos::deep_copy(shrHost, shearCopy);
 }
 
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost){
   checkMPMeshValid(p_mpmesh);
-  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  auto mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_mesh = mpMesh->p_mesh;
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
-  auto field   = p_mesh->getMeshField<polyMPO::MeshF_Ridge>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    ridgeConvergenceHost[i] = h_field(i,0);
-    ridgeShearHost[i]       = h_field(i,1);
+
+  //reuse cell-sized device buffers (allocated once; shared with polympo_getDivergenceShearCell_f)
+  if(mpMesh->fdsCellCopy0.extent(0) != (size_t)nCells){
+    mpMesh->fdsCellCopy0 = Kokkos::View<double*>("fdsCellCopy0", nCells);
+    mpMesh->fdsCellCopy1 = Kokkos::View<double*>("fdsCellCopy1", nCells);
   }
+  auto convCopy  = mpMesh->fdsCellCopy0;
+  auto shearCopy = mpMesh->fdsCellCopy1;
+  auto field = p_mesh->getMeshField<polyMPO::MeshF_Ridge>();
+  Kokkos::parallel_for("getRidgeCell", nCells, KOKKOS_LAMBDA(const int i){
+    convCopy(i)  = field(i,0);
+    shearCopy(i) = field(i,1);
+  });
+  kkDblViewHostU convHost(ridgeConvergenceHost, nCells);
+  kkDblViewHostU shrHost(ridgeShearHost, nCells);
+  Kokkos::deep_copy(convHost, convCopy);
+  Kokkos::deep_copy(shrHost, shearCopy);
+}
+
+void polympo_calculateOceanStressFinal_f(MPMesh_ptr p_mpmesh, const int useOceanStress, const int quadraticStress,
+                                         const double dragCoeffRho, const double cosTurn,
+                                         const double sinTurn, const int nCellsSolve){
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = ((polyMPO::MPMesh*)p_mpmesh);
+  mpMesh->calculateOceanStressFinal(useOceanStress, quadraticStress, dragCoeffRho, cosTurn, sinTurn, nCellsSolve);
+}
+
+void polympo_calculateITDTransport_f(MPMesh_ptr p_mpmesh, const double dynamicsTimeStep){
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = ((polyMPO::MPMesh*)p_mpmesh);
+  mpMesh->calculateITDTransport(dynamicsTimeStep);
+}
+
+void polympo_getCategoryFieldsMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs,
+                                   double* iceAreaHost, double* iceVolumeHost, double* snowVolumeHost){
+  Kokkos::Timer timer;
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_MPs  = mpMesh->p_MPs;
+  PMT_ALWAYS_ASSERT(nComps == nIceCategories);
+  PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
+
+  //reuse MP-sized device buffers; grow only when needed
+  if(mpMesh->itdCopy0.extent(1) < (size_t)numMPs){
+    mpMesh->itdCopy0 = Kokkos::View<double**>("itdCopy0", nComps, numMPs);
+    mpMesh->itdCopy1 = Kokkos::View<double**>("itdCopy1", nComps, numMPs);
+    mpMesh->itdCopy2 = Kokkos::View<double**>("itdCopy2", nComps, numMPs);
+  }
+  auto areaCopy = Kokkos::subview(mpMesh->itdCopy0, Kokkos::ALL, std::make_pair(0, numMPs));
+  auto volCopy  = Kokkos::subview(mpMesh->itdCopy1, Kokkos::ALL, std::make_pair(0, numMPs));
+  auto snowCopy = Kokkos::subview(mpMesh->itdCopy2, Kokkos::ALL, std::make_pair(0, numMPs));
+
+  //Fortran layout is particle-major (each particle's nComps values contiguous), as in the setters
+  kkDbl2dViewHostU areaHost(iceAreaHost, nComps, numMPs);
+  kkDbl2dViewHostU volHost(iceVolumeHost, nComps, numMPs);
+  kkDbl2dViewHostU snowHost(snowVolumeHost, nComps, numMPs);
+
+  //start from the CPU values so MPs not on this rank (or inactive) keep their values
+  Kokkos::deep_copy(areaCopy, areaHost);
+  Kokkos::deep_copy(volCopy,  volHost);
+  Kokkos::deep_copy(snowCopy, snowHost);
+
+  auto mpIceArea   = p_MPs->getData<polyMPO::MPF_IceAreaCategory>();
+  auto mpIceVolume = p_MPs->getData<polyMPO::MPF_IceVolumeCategory>();
+  auto mpSnowVolume= p_MPs->getData<polyMPO::MPF_SnowVolumeCategory>();
+  auto mpAppID     = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
+  auto getCategoryFields = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      for(int comp=0; comp<nComps; comp++){
+        areaCopy(comp, mpAppID(mp)) = mpIceArea(mp,comp);
+        volCopy(comp, mpAppID(mp))  = mpIceVolume(mp,comp);
+        snowCopy(comp, mpAppID(mp)) = mpSnowVolume(mp,comp);
+      }
+    }
+  };
+  p_MPs->parallel_for(getCategoryFields, "getCategoryFieldsMP");
+  Kokkos::deep_copy(areaHost, areaCopy);
+  Kokkos::deep_copy(volHost,  volCopy);
+  Kokkos::deep_copy(snowHost, snowCopy);
+  pumipic::RecordTime("PolyMPO_getCategoryFieldsMP", timer.seconds());
+}
+
+void polympo_calculatePrincipalStress_f(MPMesh_ptr p_mpmesh, const int isEVP, const double puny){
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = ((polyMPO::MPMesh*)p_mpmesh);
+  mpMesh->calculatePrincipalStress(isEVP, puny);
+}
+
+void polympo_getPrincipalStressMP_f(MPMesh_ptr p_mpmesh, const int numMPs,
+                                    double* principalStress1Host, double* principalStress2Host){
+  Kokkos::Timer timer;
+  checkMPMeshValid(p_mpmesh);
+  auto mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_MPs  = mpMesh->p_MPs;
+  PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
+
+  //reuse MP-sized device buffers; grow only when needed
+  if(mpMesh->psCopy0.extent(0) < (size_t)numMPs){
+    mpMesh->psCopy0 = Kokkos::View<double*>("psCopy0", numMPs);
+    mpMesh->psCopy1 = Kokkos::View<double*>("psCopy1", numMPs);
+  }
+  auto ps1Copy = Kokkos::subview(mpMesh->psCopy0, std::make_pair(0, numMPs));
+  auto ps2Copy = Kokkos::subview(mpMesh->psCopy1, std::make_pair(0, numMPs));
+  //inactive MPs keep the fill value, as in the CPU routine
+  Kokkos::deep_copy(ps1Copy, 1.0e30);
+  Kokkos::deep_copy(ps2Copy, 1.0e30);
+
+  auto mpPrincipalStress = p_MPs->getData<polyMPO::MPF_PrincipalStress>();
+  auto mpAppID           = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
+  auto getPrincipalStress = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      ps1Copy(mpAppID(mp)) = mpPrincipalStress(mp,0);
+      ps2Copy(mpAppID(mp)) = mpPrincipalStress(mp,1);
+    }
+  };
+  p_MPs->parallel_for(getPrincipalStress, "getPrincipalStressMP");
+  kkDblViewHostU ps1Host(principalStress1Host, numMPs);
+  kkDblViewHostU ps2Host(principalStress2Host, numMPs);
+  Kokkos::deep_copy(ps1Host, ps1Copy);
+  Kokkos::deep_copy(ps2Host, ps2Copy);
+  pumipic::RecordTime("PolyMPO_getPrincipalStressMP", timer.seconds());
 }
 
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){

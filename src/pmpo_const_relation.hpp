@@ -174,6 +174,27 @@ void finalDivergenceShearMP(const double e11, const double e22, const double e12
   ridgeShear       = zeroRidgeShear ? 0.0 : 0.5 * (Delta - Kokkos::fabs(strainDivergence));  // 0 for decohesion/bbm
 }
 
+
+//Principal stresses at an MP (port of seaice_mpm_principal_stress)
+//EVP: skip MPs with small replacement pressure and scale by replacement pressure
+KOKKOS_INLINE_FUNCTION
+void principalStressMP(const double s11, const double s22, const double s12,
+                       const double replacementPressure, const int isEVP, const double puny,
+                       double& sigma1, double& sigma2){
+  sigma1 = 1.0e30;
+  sigma2 = 1.0e30;
+  if(isEVP && replacementPressure <= puny) return;
+
+  const double sqrtContents = (s11 + s22)*(s11 + s22) - 4.0*s11*s22 + 4.0*s12*s12;
+  sigma1 = 0.5*(s11 + s22) + 0.5*Kokkos::sqrt(sqrtContents);
+  sigma2 = 0.5*(s11 + s22) - 0.5*Kokkos::sqrt(sqrtContents);
+
+  if(isEVP){
+    sigma1 = sigma1 / replacementPressure;
+    sigma2 = sigma2 / replacementPressure;
+  }
+}
+
 }
 #endif
 

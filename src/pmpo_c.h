@@ -59,6 +59,11 @@ void polympo_getIcePressureMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int
 void polympo_calculateIceStrength_f(MPMesh_ptr p_mpmesh, const int mode, const int kstrength, const int krdgPartic, const int krdgRedist, const double Pstar, const double Cstar, const double Cf, const double Cp, const double muRdg, const double puny);
 void polympo_calculateFinalDivergenceShear_f(MPMesh_ptr p_mpmesh, const int useColumnPhysics, const int zeroRidgeShear);
 void polympo_getRidgeMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* ridgeConvergenceMPHost, double* ridgeShearMPHost);
+void polympo_calculateOceanStressFinal_f(MPMesh_ptr p_mpmesh, const int useOceanStress, const int quadraticStress, const double dragCoeffRho, const double cosTurn, const double sinTurn, const int nCellsSolve);
+void polympo_calculateITDTransport_f(MPMesh_ptr p_mpmesh, const double dynamicsTimeStep);
+void polympo_getCategoryFieldsMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* iceAreaHost, double* iceVolumeHost, double* snowVolumeHost);
+void polympo_calculatePrincipalStress_f(MPMesh_ptr p_mpmesh, const int isEVP, const double puny);
+void polympo_getPrincipalStressMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* principalStress1Host, double* principalStress2Host);
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost);
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost);
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray);

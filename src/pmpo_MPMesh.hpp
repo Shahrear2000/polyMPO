@@ -291,8 +291,19 @@ class MPMesh{
     Kokkos::View<double*[vec3d_nEntries][vec4d_nEntries]> precomputedElmCoeffs_new;
     Kokkos::View<double*> nearAnEdge;
     Kokkos::View<double*> vtxMatrixMass;
-    Kokkos::View<double*[10]> vrVtxMatrices;   //reused vertex matrix array for reconstruct_coeff_full
-    Kokkos::View<double*> invNearAnEdgeScratch;   //reused nearAnEdge array for invertMatrix in the cell case
+    Kokkos::View<double*[10]> vrVtxMatrices;       //reused vertex matrix array for reconstruct_coeff_full
+    Kokkos::View<double*> invNearAnEdgeScratch;    //reused nearAnEdge array for invertMatrix in the cell case
+
+    Kokkos::View<int*>     fdsNMPsPerCell;         //reused MPs-per-cell count for calculateFinalDivergenceShear
+    Kokkos::View<double*>  fdsMPCopy0;             //reused MP-sized buffers for polympo_getRidgeMP_f
+    Kokkos::View<double*>  fdsMPCopy1;
+    Kokkos::View<double*>  fdsCellCopy0;           //reused cell-sized buffers for the div/shear and ridge cell getters
+    Kokkos::View<double*>  fdsCellCopy1;
+    Kokkos::View<double**> itdCopy0;               //reused MP-sized buffers for polympo_getCategoryFieldsMP_f
+    Kokkos::View<double**> itdCopy1;
+    Kokkos::View<double**> itdCopy2;
+    Kokkos::View<double*>  psCopy0;                //reused MP-sized buffers for polympo_getPrincipalStressMP_f
+    Kokkos::View<double*>  psCopy1;
 
     //Not used currently
     std::map<MeshFieldIndex, std::function<void()>> reconstructSlice = std::map<MeshFieldIndex, std::function<void()>>();
@@ -318,6 +329,11 @@ class MPMesh{
                               const double Cf, const double Cp, const double muRdg,
                               const double puny);
     void calculateFinalDivergenceShear(const int useColumnPhysics, const int zeroRidgeShear);
+    void calculateOceanStressFinal(const int useOceanStress, const int quadraticStress,
+                                   const double dragCoeffRho, const double cosTurn,
+                                   const double sinTurn, const int nCellsSolve);
+    void calculateITDTransport(const double dynamicsTimeStep);
+    void calculatePrincipalStress(const int isEVP, const double puny);
     void calculateStressDivergence();
 
     //Prints the selected halo-exchange path once, on rank 0

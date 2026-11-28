@@ -483,6 +483,46 @@ module polympo
     type(c_ptr), value :: ridgeConvergence, ridgeShear
   end subroutine
 
+  subroutine polympo_calculateOceanStressFinal(mpMesh, useOceanStress, quadraticStress, &
+                                               dragCoeffRho, cosTurn, sinTurn, nCellsSolve) &
+             bind(C, NAME='polympo_calculateOceanStressFinal_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: useOceanStress, quadraticStress, nCellsSolve
+    real(c_double), value :: dragCoeffRho, cosTurn, sinTurn
+  end subroutine
+
+  subroutine polympo_calculateITDTransport(mpMesh, dynamicsTimeStep) &
+             bind(C, NAME='polympo_calculateITDTransport_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    real(c_double), value :: dynamicsTimeStep
+  end subroutine
+
+  subroutine polympo_getCategoryFieldsMP(mpMesh, nComps, numMPs, iceArea, iceVolume, snowVolume) &
+             bind(C, NAME='polympo_getCategoryFieldsMP_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nComps, numMPs
+    type(c_ptr), value :: iceArea, iceVolume, snowVolume
+  end subroutine
+
+  subroutine polympo_calculatePrincipalStress(mpMesh, isEVP, puny) &
+             bind(C, NAME='polympo_calculatePrincipalStress_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: isEVP
+    real(c_double), value :: puny
+  end subroutine
+
+  subroutine polympo_getPrincipalStressMP(mpMesh, numMPs, principalStress1, principalStress2) &
+             bind(C, NAME='polympo_getPrincipalStressMP_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: numMPs
+    type(c_ptr), value :: principalStress1, principalStress2
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding

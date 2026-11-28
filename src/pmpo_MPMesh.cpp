@@ -138,7 +138,10 @@ void MPMesh::calculateFinalDivergenceShear(const int useColumnPhysics, const int
   //MeshFields
   auto divShear = p_mesh->getMeshField<polyMPO::MeshF_DivShear>();
   Kokkos::deep_copy(divShear, 0.0);
-  Kokkos::View<int*> nMPsPerCell("nMPsPerCell", nElms);
+  if(fdsNMPsPerCell.extent(0) != (size_t)nElms)
+    fdsNMPsPerCell = Kokkos::View<int*>("fdsNMPsPerCell", nElms);
+  auto nMPsPerCell = fdsNMPsPerCell;
+  Kokkos::deep_copy(nMPsPerCell, 0);
   //MPFields
   auto MPsStrainRate = p_MPs->getData<polyMPO::MPF_Strain_Rate>();
   auto MPsRidge      = p_MPs->getData<polyMPO::MPF_Ridge>();
@@ -266,6 +269,144 @@ void MPMesh::calculateStressDivergence(){
   }
   Kokkos::fence();
   pumipic::RecordTime("Stress_Divergence Communication" + std::to_string(self), timer.seconds());  
+}
+
+void MPMesh::calculateOceanStressFinal(const int useOceanStress, const int quadraticStress,
+                                       const double dragCoeffRho, const double cosTurn,
+                                       const double sinTurn, const int nCellsSolve){
+  Kokkos::Timer timer;
+  int self, numProcsTot;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+  MPI_Comm_size(comm, &numProcsTot);
+
+  const int numVtxOwned = p_mesh->getNumVerticesOwned();
+  const int numVertices = p_mesh->getNumVertices();
+  //MeshFields
+  auto iceAreaVtx       = p_mesh->getMeshField<polyMPO::MeshF_VtxMass>();   // iceAreaVertex (same as calcOceanStressCoeff)
+  auto solveVelocity    = p_mesh->getMeshField<polyMPO::MeshF_SolveVelocity>();
+  auto velocity         = p_mesh->getMeshField<polyMPO::MeshF_Vel>();
+  auto oceanVelocity    = p_mesh->getMeshField<polyMPO::MeshF_OceanVelocity>();
+  auto totalMassFVtx    = p_mesh->getMeshField<polyMPO::MeshF_TotalMassFVtx>(); // sign(fVertex), as in gridSolveGPU
+  auto oceanStressCoeff = p_mesh->getMeshField<polyMPO::MeshF_OceanStressCoeff>();
+  auto oceanStress      = p_mesh->getMeshField<polyMPO::MeshF_OceanStress>();
+  auto oceanStressCell  = p_mesh->getMeshField<polyMPO::MeshF_OceanStressCell>();
+  auto dualArea         = p_mesh->getMeshField<polyMPO::MeshF_DualTriangleArea>();
+  auto interiorVertex   = p_mesh->getMeshField<polyMPO::MeshF_InteriorVertex>();
+  auto elm2VtxConn      = p_mesh->getElm2VtxConn();
+
+  if(!useOceanStress){
+    // no ocean stress: everything zero (as in ocean_stress_final)
+    Kokkos::deep_copy(oceanStressCoeff, 0.0);
+    Kokkos::deep_copy(oceanStress, 0.0);
+    Kokkos::deep_copy(oceanStressCell, 0.0);
+  }
+  else{
+    // 1+2. ocean stress coefficient and ocean stress on owned vertices (divided by ice area)
+    Kokkos::parallel_for("oceanStressFinalVtx", numVtxOwned, KOKKOS_LAMBDA(const int vtx){
+      if(solveVelocity(vtx) == 1){
+        const double du = oceanVelocity(vtx,0) - velocity(vtx,0);
+        const double dv = oceanVelocity(vtx,1) - velocity(vtx,1);
+        double coeff = dragCoeffRho * iceAreaVtx(vtx,0);
+        if(quadraticStress) coeff = coeff * Kokkos::sqrt(du*du + dv*dv);
+        oceanStressCoeff(vtx,0) = coeff;
+        const double s = (totalMassFVtx(vtx,0) >= 0.0) ? 1.0 : -1.0;
+        oceanStress(vtx,0) = coeff * (du*cosTurn - dv*sinTurn*s) / iceAreaVtx(vtx,0);
+        oceanStress(vtx,1) = coeff * (dv*cosTurn + du*sinTurn*s) / iceAreaVtx(vtx,0);
+      }
+      else{
+        oceanStress(vtx,0) = 0.0;
+        oceanStress(vtx,1) = 0.0;
+      }
+    });
+
+    // 3. owner -> halo vertices
+    if(numProcsTot > 1)
+      communicate_and_take_halo_contributions_gpu_aware(oceanStress, numVertices, 2, 1, 1);
+
+    // 4. vertex -> owned cells: average weighted by areaTriangle * interiorVertex
+    Kokkos::parallel_for("oceanStressVtxToCell", nCellsSolve, KOKKOS_LAMBDA(const int elm){
+      double sumU = 0.0, sumV = 0.0, totalArea = 0.0;
+      const int nVtx = elm2VtxConn(elm,0);
+      for(int i=1; i<=nVtx; i++){
+        const int v = elm2VtxConn(elm,i) - 1;
+        const double w = dualArea(v,0) * (double)interiorVertex(v);
+        sumU      += w * oceanStress(v,0);
+        sumV      += w * oceanStress(v,1);
+        totalArea += w;
+      }
+      if(totalArea > 0.0){ sumU = sumU / totalArea; sumV = sumV / totalArea; }
+      oceanStressCell(elm,0) = sumU;
+      oceanStressCell(elm,1) = sumV;
+    });
+
+    // 5. multiply back by ice area (owned vertices only, as on the CPU)
+    Kokkos::parallel_for("oceanStressTimesArea", numVtxOwned, KOKKOS_LAMBDA(const int vtx){
+      if(solveVelocity(vtx) == 1){
+        oceanStress(vtx,0) = oceanStress(vtx,0) * iceAreaVtx(vtx,0);
+        oceanStress(vtx,1) = oceanStress(vtx,1) * iceAreaVtx(vtx,0);
+      }
+    });
+  }
+
+  // 6. cell -> particle mapping (was seaice_mpm_polympo_set_cell_to_MP)
+  mapCellsToMPs<MeshF_OceanStressCell>();
+
+  Kokkos::fence();
+  pumipic::RecordTime("Ocean_Stress_Final" + std::to_string(self), timer.seconds());
+}
+
+void MPMesh::calculateITDTransport(const double dynamicsTimeStep){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MPFields
+  auto MPsStrainRate   = p_MPs->getData<polyMPO::MPF_Strain_Rate>();
+  auto MPsIceAreaCat   = p_MPs->getData<polyMPO::MPF_IceAreaCategory>();
+  auto MPsIceVolumeCat = p_MPs->getData<polyMPO::MPF_IceVolumeCategory>();
+  auto MPsSnowVolumeCat= p_MPs->getData<polyMPO::MPF_SnowVolumeCategory>();
+
+  auto setMPITDTransport = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      const double strainDivergence = MPsStrainRate(mp,0) + MPsStrainRate(mp,1);
+      const double expDelArea = Kokkos::exp(-strainDivergence * dynamicsTimeStep);
+      for(int n=0; n<nIceCategories; n++){
+        MPsIceAreaCat(mp,n)    = MPsIceAreaCat(mp,n)    * expDelArea;
+        MPsIceVolumeCat(mp,n)  = MPsIceVolumeCat(mp,n)  * expDelArea;
+        MPsSnowVolumeCat(mp,n) = MPsSnowVolumeCat(mp,n) * expDelArea;
+      }
+    }
+  };
+  p_MPs->parallel_for(setMPITDTransport, "setMPITDTransport");
+  Kokkos::fence();
+  pumipic::RecordTime("ITD_Transport" + std::to_string(self), timer.seconds());
+}
+
+void MPMesh::calculatePrincipalStress(const int isEVP, const double puny){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MPFields
+  auto MPsStress          = p_MPs->getData<polyMPO::MPF_Stress>();
+  auto MPsReplacementPres = p_MPs->getData<polyMPO::MPF_ReplacementPressure>();
+  auto MPsPrincipalStress = p_MPs->getData<polyMPO::MPF_PrincipalStress>();
+
+  auto setMPPrincipalStress = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
+    if(mask){
+      double sigma1, sigma2;
+      principalStressMP(MPsStress(mp,0), MPsStress(mp,1), MPsStress(mp,2),
+                        MPsReplacementPres(mp,0), isEVP, puny, sigma1, sigma2);
+      MPsPrincipalStress(mp,0) = sigma1;
+      MPsPrincipalStress(mp,1) = sigma2;
+    }
+  };
+  p_MPs->parallel_for(setMPPrincipalStress, "setMPPrincipalStress");
+  Kokkos::fence();
+  pumipic::RecordTime("Principal_Stress" + std::to_string(self), timer.seconds());
 }
 
 void MPMesh::calcBasis() {
