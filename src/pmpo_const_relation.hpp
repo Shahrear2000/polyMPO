@@ -175,8 +175,7 @@ void finalDivergenceShearMP(const double e11, const double e22, const double e12
 }
 
 
-//Principal stresses at an MP (port of seaice_mpm_principal_stress)
-//EVP: skip MPs with small replacement pressure and scale by replacement pressure
+// ---------------- Principal stress ----------------------
 KOKKOS_INLINE_FUNCTION
 void principalStressMP(const double s11, const double s22, const double s12,
                        const double replacementPressure, const int isEVP, const double puny,
