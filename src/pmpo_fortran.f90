@@ -523,6 +523,13 @@ module polympo
     type(c_ptr), value :: principalStress1, principalStress2
   end subroutine
 
+  subroutine polympo_calculateOpenWater(mpMesh, nComps) &
+             bind(C, NAME='polympo_calculateOpenWater_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nComps
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding

@@ -1024,6 +1024,12 @@ void polympo_getPrincipalStressMP_f(MPMesh_ptr p_mpmesh, const int numMPs,
   pumipic::RecordTime("PolyMPO_getPrincipalStressMP", timer.seconds());
 }
 
+void polympo_calculateOpenWater_f(MPMesh_ptr p_mpmesh, const int nComps){
+  checkMPMeshValid(p_mpmesh);
+  PMT_ALWAYS_ASSERT(nComps == nIceCategories);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateOpenWater(nComps);
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -2186,19 +2192,16 @@ void polympo_setOpenWaterAreaMP_f(MPMesh_ptr p_mpmesh, const int nComps, const i
 }
 
 void polympo_getOpenWaterAreaCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* array){
-
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
 
   //check the size
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
- 
-  //copy the device to host 
+
+  //copy the device field straight into the host array (no temporary mirror)
   auto field = p_mesh->getMeshField<polyMPO::MeshF_OpenWaterArea>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    array[i] = h_field(i,0);
-  }
+  kkDblViewHostU arrayHost(array, nCells);
+  Kokkos::deep_copy(arrayHost, Kokkos::subview(field, std::make_pair(0, nCells), 0));
 }
 
 void polympo_setIceAreaCellInitialMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* array){

@@ -409,6 +409,27 @@ void MPMesh::calculatePrincipalStress(const int isEVP, const double puny){
   pumipic::RecordTime("Principal_Stress" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateOpenWater(const int nCategories){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto iceAreaCategory = p_mesh->getMeshField<MeshF_IceAreaCategory>();
+  auto openWaterArea   = p_mesh->getMeshField<MeshF_OpenWaterArea>();   // field read by polympo_getOpenWaterAreaCell_f
+  const int numCells   = p_mesh->getNumElements();
+
+  Kokkos::parallel_for("calculateOpenWater", numCells, KOKKOS_LAMBDA(const int iCell){
+    double sumIceArea = 0.0;
+    for(int iCategory = 0; iCategory < nCategories; iCategory++)
+      sumIceArea += iceAreaCategory(iCell, iCategory);
+    openWaterArea(iCell, 0) = openWaterAreaCell(sumIceArea);
+  });
+  Kokkos::fence();
+  pumipic::RecordTime("Open_Water" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 

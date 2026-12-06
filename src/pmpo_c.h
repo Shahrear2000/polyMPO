@@ -23,7 +23,7 @@ void polympo_startCommunication_f(MPMesh_ptr p_mpmesh);
 void polympo_createMPs_f(MPMesh_ptr p_mpmesh, const int numElms, const int numMPs, int* mpsPerElm, const int* mp2Elm, const int* isMPActive);
 void polympo_startRebuildMPs_f(MPMesh_ptr p_mpmesh, const int numMPs, const int* allTgtMpElmIn, const int* addedMPMask);
 void polympo_startRebuildMPs2_f(MPMesh_ptr p_mpmesh, const int size1, const int* arg1, const int size2, const int size3, int* arg2, int* arg3);
-int polympo_getMPCount_f(MPMesh_ptr p_mpmesh);
+int  polympo_getMPCount_f(MPMesh_ptr p_mpmesh);
 void polympo_finishRebuildMPs_f(MPMesh_ptr p_mpmesh);
 void polympo_setAppIDFunc_f(MPMesh_ptr p_mpmesh, IntVoidFunc getNext, void* appIDs);
 void polympo_getMPTgtElmID_f(MPMesh_ptr p_mpmesh, const int numMPs, int* elmIDs);
@@ -64,6 +64,7 @@ void polympo_calculateITDTransport_f(MPMesh_ptr p_mpmesh, const double dynamicsT
 void polympo_getCategoryFieldsMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* iceAreaHost, double* iceVolumeHost, double* snowVolumeHost);
 void polympo_calculatePrincipalStress_f(MPMesh_ptr p_mpmesh, const int isEVP, const double puny);
 void polympo_getPrincipalStressMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* principalStress1Host, double* principalStress2Host);
+void polympo_calculateOpenWater_f(MPMesh_ptr p_mpmesh, const int nComps);
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost);
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost);
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray);

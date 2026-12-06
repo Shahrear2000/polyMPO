@@ -194,6 +194,12 @@ void principalStressMP(const double s11, const double s22, const double s12,
   }
 }
 
+// -------------------- Open water --------------------------
+KOKKOS_INLINE_FUNCTION
+double openWaterAreaCell(const double sumIceAreaCategory){
+  return Kokkos::max(0.0, 1.0 - sumIceAreaCategory);
+}
+
 }
 #endif
 
