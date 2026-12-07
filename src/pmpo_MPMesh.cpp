@@ -430,6 +430,26 @@ void MPMesh::calculateOpenWater(const int nCategories){
   pumipic::RecordTime("Open_Water" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateCoriolisForceCoefficient(){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto totalMassVtx  = p_mesh->getMeshField<MeshF_TotalMassVtx>();
+  auto fVertex       = p_mesh->getMeshField<MeshF_FVertex>();
+  auto totalMassFVtx = p_mesh->getMeshField<MeshF_TotalMassFVtx>();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  Kokkos::parallel_for("calculateCoriolisForceCoefficient", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+    totalMassFVtx(iVtx, 0) = coriolisForceCoefficientVtx(totalMassVtx(iVtx, 0), fVertex(iVtx, 0));
+  });
+  Kokkos::fence();
+  pumipic::RecordTime("Coriolis_Force_Coefficient" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 

@@ -78,6 +78,8 @@ namespace polyMPO{
     surfaceTilt_ = MeshFView<MeshF_SurfaceTilt>(meshFields2TypeAndString.at(MeshF_SurfaceTilt).second, numVtxs_);
     
     totalMassFVtx_ = MeshFView<MeshF_TotalMassFVtx>(meshFields2TypeAndString.at(MeshF_TotalMassFVtx).second, numVtxs_);
+
+    fVertex_ = MeshFView<MeshF_FVertex>(meshFields2TypeAndString.at(MeshF_FVertex).second, numVtxs_);
     
     oceanStress_ = MeshFView<MeshF_OceanStress>(meshFields2TypeAndString.at(MeshF_OceanStress).second, numVtxs_);
     

@@ -45,6 +45,7 @@ enum MeshFieldIndex{
     MeshF_AirStress,
     MeshF_SurfaceTilt,
     MeshF_TotalMassFVtx,
+    MeshF_FVertex,
     MeshF_OceanStress,
     MeshF_OceanStressCell,
     MeshF_OceanStressCoeff,
@@ -94,6 +95,7 @@ template <> struct meshFieldToType < MeshF_TotalMassVtx      > { using type = Ko
 template <> struct meshFieldToType < MeshF_AirStress         > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_SurfaceTilt       > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_TotalMassFVtx     > { using type = Kokkos::View<doubleSclr_t*>; };
+template <> struct meshFieldToType < MeshF_FVertex           > { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_OceanStress       > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_OceanStressCell   > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_OceanStressCoeff  > { using type = Kokkos::View<doubleSclr_t*>; };
@@ -140,6 +142,7 @@ const std::map<MeshFieldIndex, std::pair<MeshFieldType, std::string>> meshFields
         {MeshF_AirStress,        {MeshFType_VtxBased,"MeshField_AirStress"}},
         {MeshF_SurfaceTilt,      {MeshFType_VtxBased,"MeshField_SurfaceTilt"}},
         {MeshF_TotalMassFVtx,    {MeshFType_VtxBased,"MeshField_TotalMassFVtx"}},
+        {MeshF_FVertex,          {MeshFType_VtxBased,"MeshField_FVertex"}},
         {MeshF_OceanStress,      {MeshFType_VtxBased,"MeshField_OceanStress"}},
         {MeshF_OceanStressCell,  {MeshFType_ElmBased,"MeshField_OceanStressCell"}},
         {MeshF_OceanStressCoeff, {MeshFType_VtxBased,"MeshField_OceanStressCoeff"}},
@@ -212,6 +215,7 @@ class Mesh {
     MeshFView<MeshF_AirStress> airStress_;
     MeshFView<MeshF_SurfaceTilt> surfaceTilt_;
     MeshFView<MeshF_TotalMassFVtx> totalMassFVtx_;
+    MeshFView<MeshF_FVertex> fVertex_;
     MeshFView<MeshF_OceanStress> oceanStress_;
     MeshFView<MeshF_OceanStressCell> oceanStressCell_;
     MeshFView<MeshF_OceanStressCoeff> oceanStressCoeff_;
@@ -425,6 +429,9 @@ auto Mesh::getMeshField(){
     }
     else if constexpr (index==MeshF_TotalMassFVtx){
         return totalMassFVtx_;
+    }
+    else if constexpr (index==MeshF_FVertex){
+        return fVertex_;
     }
     else if constexpr (index==MeshF_OceanStress){
         return oceanStress_;

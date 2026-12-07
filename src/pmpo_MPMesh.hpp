@@ -335,6 +335,7 @@ class MPMesh{
     void calculateITDTransport(const double dynamicsTimeStep);
     void calculatePrincipalStress(const int isEVP, const double puny);
     void calculateOpenWater(const int nCategories);
+    void calculateCoriolisForceCoefficient();
     void calculateStressDivergence();
 
     //Prints the selected halo-exchange path once, on rank 0

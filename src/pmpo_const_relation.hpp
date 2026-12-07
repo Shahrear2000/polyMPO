@@ -174,7 +174,6 @@ void finalDivergenceShearMP(const double e11, const double e22, const double e12
   ridgeShear       = zeroRidgeShear ? 0.0 : 0.5 * (Delta - Kokkos::fabs(strainDivergence));  // 0 for decohesion/bbm
 }
 
-
 // ---------------- Principal stress ----------------------
 KOKKOS_INLINE_FUNCTION
 void principalStressMP(const double s11, const double s22, const double s12,
@@ -198,6 +197,12 @@ void principalStressMP(const double s11, const double s22, const double s12,
 KOKKOS_INLINE_FUNCTION
 double openWaterAreaCell(const double sumIceAreaCategory){
   return Kokkos::max(0.0, 1.0 - sumIceAreaCategory);
+}
+
+// ---------------- Coriolis force coefficient ----------------
+KOKKOS_INLINE_FUNCTION
+double coriolisForceCoefficientVtx(const double totalMassVertex, const double fVertex){
+  return totalMassVertex * fVertex;
 }
 
 }

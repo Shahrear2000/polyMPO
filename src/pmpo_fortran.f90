@@ -530,6 +530,12 @@ module polympo
     integer(c_int), value :: nComps
   end subroutine
 
+  subroutine polympo_calculateCoriolisForceCoefficient(mpMesh) &
+             bind(C, NAME='polympo_calculateCoriolisForceCoefficient_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding
@@ -1115,6 +1121,14 @@ module polympo
 
   subroutine  polyMPO_setTanLatVertexRotatedOverRadius(mpMesh, nVertices, array) &
               bind(C, NAME=' polyMPO_setTanLatVertexRotatedOverRadius_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nVertices
+    type(c_ptr), value :: array
+  end subroutine
+
+  subroutine polympo_setMeshFVertex(mpMesh, nVertices, array) &
+             bind(C, NAME='polympo_setMeshFVertex_f')
     use :: iso_c_binding
     type(c_ptr), value :: mpMesh
     integer(c_int), value :: nVertices

@@ -1030,6 +1030,11 @@ void polympo_calculateOpenWater_f(MPMesh_ptr p_mpmesh, const int nComps){
   ((polyMPO::MPMesh*)p_mpmesh)->calculateOpenWater(nComps);
 }
 
+void polympo_calculateCoriolisForceCoefficient_f(MPMesh_ptr p_mpmesh){
+  checkMPMeshValid(p_mpmesh);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateCoriolisForceCoefficient();
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -1751,6 +1756,18 @@ void polyMPO_setTanLatVertexRotatedOverRadius_f(MPMesh_ptr p_mpmesh, const int n
   for(int i=0; i<nVertices; i++)
     h_tanLatVertexRotatedOverRadius(i, 0) = array[i];
   Kokkos::deep_copy(tanLatVertexRotatedOverRadius, h_tanLatVertexRotatedOverRadius);
+}
+
+void polympo_setMeshFVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, const double* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumVertices()==nVertices);
+  //copy the host array to the device (set once at initialization)
+  auto fVertex = p_mesh->getMeshField<polyMPO::MeshF_FVertex>();
+  auto h_fVertex = Kokkos::create_mirror_view(fVertex);
+  for(int i=0; i<nVertices; i++)
+    h_fVertex(i, 0) = array[i];
+  Kokkos::deep_copy(fVertex, h_fVertex);
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){
