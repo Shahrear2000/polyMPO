@@ -450,6 +450,39 @@ void MPMesh::calculateCoriolisForceCoefficient(){
   pumipic::RecordTime("Coriolis_Force_Coefficient" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateAirStress(){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto airStressCell = p_mesh->getMeshField<MeshF_AirStressCell>();
+  auto airStress     = p_mesh->getMeshField<MeshF_AirStress>();
+  auto cellArea      = p_mesh->getMeshField<MeshF_CellArea>();
+  auto cellsOnVtx    = p_mesh->getMeshField<MeshF_CellsOnVtx>();
+  const int numElms  = p_mesh->getNumElements();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  //cell-area weighted average of the surrounding cells (seaice_interpolate_cell_to_vertex)
+  Kokkos::parallel_for("calculateAirStress", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+    double sumU = 0.0, sumV = 0.0, totalArea = 0.0;
+    for(int i = 0; i < 3; i++){
+      const int iCell = cellsOnVtx(iVtx, i);
+      if(iCell < 0 || iCell >= numElms) continue;
+      const double area = cellArea(iCell, 0);
+      sumU      += area * airStressCell(iCell, 0);
+      sumV      += area * airStressCell(iCell, 1);
+      totalArea += area;
+    }
+    airStress(iVtx, 0) = (totalArea > 0.0) ? sumU / totalArea : 0.0;
+    airStress(iVtx, 1) = (totalArea > 0.0) ? sumV / totalArea : 0.0;
+  });
+  Kokkos::fence();
+  pumipic::RecordTime("Air_Stress" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 

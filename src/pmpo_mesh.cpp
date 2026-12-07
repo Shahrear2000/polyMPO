@@ -80,6 +80,8 @@ namespace polyMPO{
     totalMassFVtx_ = MeshFView<MeshF_TotalMassFVtx>(meshFields2TypeAndString.at(MeshF_TotalMassFVtx).second, numVtxs_);
 
     fVertex_ = MeshFView<MeshF_FVertex>(meshFields2TypeAndString.at(MeshF_FVertex).second, numVtxs_);
+
+    cellsOnVtx_ = MeshFView<MeshF_CellsOnVtx>(meshFields2TypeAndString.at(MeshF_CellsOnVtx).second, numVtxs_);
     
     oceanStress_ = MeshFView<MeshF_OceanStress>(meshFields2TypeAndString.at(MeshF_OceanStress).second, numVtxs_);
     

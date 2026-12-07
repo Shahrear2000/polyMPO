@@ -1035,6 +1035,11 @@ void polympo_calculateCoriolisForceCoefficient_f(MPMesh_ptr p_mpmesh){
   ((polyMPO::MPMesh*)p_mpmesh)->calculateCoriolisForceCoefficient();
 }
 
+void polympo_calculateAirStress_f(MPMesh_ptr p_mpmesh){
+  checkMPMeshValid(p_mpmesh);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateAirStress();
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -1768,6 +1773,35 @@ void polympo_setMeshFVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, const do
   for(int i=0; i<nVertices; i++)
     h_fVertex(i, 0) = array[i];
   Kokkos::deep_copy(fVertex, h_fVertex);
+}
+
+void polympo_setMeshCellsOnVertex_f(MPMesh_ptr p_mpmesh, const int vertexDegree, const int nVertices, const int* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(vertexDegree == 3);
+  PMT_ALWAYS_ASSERT(p_mesh->getNumVertices()==nVertices);
+  //copy the host array to the device (set once at initialization)
+  //Fortran cellsOnVertex(vertexDegree, nVertices) is 1-based; store 0-based
+  auto cellsOnVtx = p_mesh->getMeshField<polyMPO::MeshF_CellsOnVtx>();
+  auto h_cellsOnVtx = Kokkos::create_mirror_view(cellsOnVtx);
+  for(int i=0; i<nVertices; i++)
+    for(int j=0; j<vertexDegree; j++)
+      h_cellsOnVtx(i, j) = array[i*vertexDegree + j] - 1;
+  Kokkos::deep_copy(cellsOnVtx, h_cellsOnVtx);
+}
+
+void polympo_setAirStressCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the halo-exchanged host cell air stress to the device
+  auto airStressCell = p_mesh->getMeshField<polyMPO::MeshF_AirStressCell>();
+  auto h_airStressCell = Kokkos::create_mirror_view(airStressCell);
+  for(int i=0; i<nCells; i++){
+    h_airStressCell(i, 0) = uArray[i];
+    h_airStressCell(i, 1) = vArray[i];
+  }
+  Kokkos::deep_copy(airStressCell, h_airStressCell);
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){
