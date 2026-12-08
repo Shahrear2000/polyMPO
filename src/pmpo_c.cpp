@@ -1040,6 +1040,11 @@ void polympo_calculateAirStress_f(MPMesh_ptr p_mpmesh){
   ((polyMPO::MPMesh*)p_mpmesh)->calculateAirStress();
 }
 
+void polympo_calculateOceanStress_f(MPMesh_ptr p_mpmesh, const int useOceanStress, const double cosTurn, const double sinTurn){
+  checkMPMeshValid(p_mpmesh);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateOceanStress(useOceanStress, cosTurn, sinTurn);
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;

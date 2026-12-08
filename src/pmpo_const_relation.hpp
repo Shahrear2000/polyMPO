@@ -199,10 +199,21 @@ double openWaterAreaCell(const double sumIceAreaCategory){
   return Kokkos::max(0.0, 1.0 - sumIceAreaCategory);
 }
 
-// ---------------- Coriolis force coefficient ----------------
+// -------------- Coriolis force coefficient ----------------
 KOKKOS_INLINE_FUNCTION
 double coriolisForceCoefficientVtx(const double totalMassVertex, const double fVertex){
   return totalMassVertex * fVertex;
+}
+
+// --------------------- Ocean stress ----------------------
+KOKKOS_INLINE_FUNCTION
+void oceanStressVtx(const double uOcean, const double vOcean, const double cosTurn,
+                    const double sinTurn, const double fVertex,
+                    double& oceanStressU, double& oceanStressV){
+  //sign(1.0, fVertex) as in Fortran
+  const double signF = (fVertex >= 0.0) ? 1.0 : -1.0;
+  oceanStressU = uOcean*cosTurn - vOcean*sinTurn*signF;
+  oceanStressV = uOcean*sinTurn*signF + vOcean*cosTurn;
 }
 
 }

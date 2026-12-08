@@ -542,6 +542,14 @@ module polympo
     type(c_ptr), value :: mpMesh
   end subroutine
 
+  subroutine polympo_calculateOceanStress(mpMesh, useOceanStress, cosTurn, sinTurn) &
+             bind(C, NAME='polympo_calculateOceanStress_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: useOceanStress
+    real(c_double), value :: cosTurn, sinTurn
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding

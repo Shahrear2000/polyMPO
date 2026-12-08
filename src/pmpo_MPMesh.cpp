@@ -483,6 +483,47 @@ void MPMesh::calculateAirStress(){
   pumipic::RecordTime("Air_Stress" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateOceanStress(const int useOceanStress, const double cosTurn, const double sinTurn){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto oceanVelocity = p_mesh->getMeshField<MeshF_OceanVelocity>();
+  auto oceanStress   = p_mesh->getMeshField<MeshF_OceanStress>();
+  auto solveVelocity = p_mesh->getMeshField<MeshF_SolveVelocity>();
+  auto fVertex       = p_mesh->getMeshField<MeshF_FVertex>();
+  const int numVtxs      = p_mesh->getNumVertices();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  if(!useOceanStress){
+    //no ocean stress: zero on all vertices, as in the CPU routine
+    Kokkos::parallel_for("zeroOceanStress", numVtxs, KOKKOS_LAMBDA(const int iVtx){
+      oceanStress(iVtx, 0) = 0.0;
+      oceanStress(iVtx, 1) = 0.0;
+    });
+  }
+  else{
+    Kokkos::parallel_for("calculateOceanStress", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+      if(solveVelocity(iVtx) == 1){
+        double su, sv;
+        oceanStressVtx(oceanVelocity(iVtx, 0), oceanVelocity(iVtx, 1), cosTurn, sinTurn,
+                       fVertex(iVtx, 0), su, sv);
+        oceanStress(iVtx, 0) = su;
+        oceanStress(iVtx, 1) = sv;
+      }
+      else{
+        oceanStress(iVtx, 0) = 0.0;
+        oceanStress(iVtx, 1) = 0.0;
+      }
+    });
+  }
+  Kokkos::fence();
+  pumipic::RecordTime("Ocean_Stress" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 

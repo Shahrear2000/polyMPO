@@ -67,6 +67,7 @@ void polympo_getPrincipalStressMP_f(MPMesh_ptr p_mpmesh, const int numMPs, doubl
 void polympo_calculateOpenWater_f(MPMesh_ptr p_mpmesh, const int nComps);
 void polympo_calculateCoriolisForceCoefficient_f(MPMesh_ptr p_mpmesh);
 void polympo_calculateAirStress_f(MPMesh_ptr p_mpmesh);
+void polympo_calculateOceanStress_f(MPMesh_ptr p_mpmesh, const int useOceanStress, const double cosTurn, const double sinTurn);
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost);
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost);
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray);
