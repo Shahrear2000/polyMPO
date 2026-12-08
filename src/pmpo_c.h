@@ -68,6 +68,7 @@ void polympo_calculateOpenWater_f(MPMesh_ptr p_mpmesh, const int nComps);
 void polympo_calculateCoriolisForceCoefficient_f(MPMesh_ptr p_mpmesh);
 void polympo_calculateAirStress_f(MPMesh_ptr p_mpmesh);
 void polympo_calculateOceanStress_f(MPMesh_ptr p_mpmesh, const int useOceanStress, const double cosTurn, const double sinTurn);
+void polympo_calculateSurfaceTilt_f(MPMesh_ptr p_mpmesh, const int mode, const double gravity);
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost);
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost);
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray);
@@ -126,6 +127,7 @@ void polyMPO_setTanLatVertexRotatedOverRadius_f(MPMesh_ptr p_mpmesh, const int n
 void polympo_setMeshFVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, const double* array);
 void polympo_setMeshCellsOnVertex_f(MPMesh_ptr p_mpmesh, const int vertexDegree, const int nVertices, const int* array);
 void polympo_setAirStressCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray);
+void polympo_setSeaSurfaceTiltCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray);
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep);
 void polympo_setDynamicTimeStep_f(MPMesh_ptr p_mpmesh, const double dynamicTimeStep);
 void polympo_setSolveStressMesh_f(MPMesh_ptr p_mpmesh, const int nCells, int* array);

@@ -216,6 +216,23 @@ void oceanStressVtx(const double uOcean, const double vOcean, const double cosTu
   oceanStressV = uOcean*sinTurn*signF + vOcean*cosTurn;
 }
 
+// ------------------- Surface tilt ------------------------
+KOKKOS_INLINE_FUNCTION
+void surfaceTiltGeostrophicVtx(const double fVertex, const double totalMassVertex,
+                               const double uOcean, const double vOcean,
+                               double& surfaceTiltU, double& surfaceTiltV){
+  surfaceTiltU = -fVertex * totalMassVertex * vOcean;
+  surfaceTiltV =  fVertex * totalMassVertex * uOcean;
+}
+
+KOKKOS_INLINE_FUNCTION
+void surfaceTiltSshGradientVtx(const double gravity, const double totalMassVertex,
+                               const double tiltVertexU, const double tiltVertexV,
+                               double& surfaceTiltU, double& surfaceTiltV){
+  surfaceTiltU = -gravity * totalMassVertex * tiltVertexU;
+  surfaceTiltV = -gravity * totalMassVertex * tiltVertexV;
+}
+
 }
 #endif
 

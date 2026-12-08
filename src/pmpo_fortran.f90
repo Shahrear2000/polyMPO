@@ -550,6 +550,14 @@ module polympo
     real(c_double), value :: cosTurn, sinTurn
   end subroutine
 
+  subroutine polympo_calculateSurfaceTilt(mpMesh, mode, gravity) &
+             bind(C, NAME='polympo_calculateSurfaceTilt_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: mode
+    real(c_double), value :: gravity
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding
@@ -1159,6 +1167,14 @@ module polympo
 
   subroutine polympo_setAirStressCell(mpMesh, nCells, uArray, vArray) &
              bind(C, NAME='polympo_setAirStressCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: uArray, vArray
+  end subroutine
+
+  subroutine polympo_setSeaSurfaceTiltCell(mpMesh, nCells, uArray, vArray) &
+             bind(C, NAME='polympo_setSeaSurfaceTiltCell_f')
     use :: iso_c_binding
     type(c_ptr), value :: mpMesh
     integer(c_int), value :: nCells

@@ -338,6 +338,7 @@ class MPMesh{
     void calculateCoriolisForceCoefficient();
     void calculateAirStress();
     void calculateOceanStress(const int useOceanStress, const double cosTurn, const double sinTurn);
+    void calculateSurfaceTilt(const int mode, const double gravity);
     void calculateStressDivergence();
 
     //Prints the selected halo-exchange path once, on rank 0

@@ -118,6 +118,8 @@ namespace polyMPO{
 
     airStressCell_ = MeshFView<MeshF_AirStressCell>(meshFields2TypeAndString.at(MeshF_AirStressCell).second, numElms_);
 
+    seaSurfaceTiltCell_ = MeshFView<MeshF_SeaSurfaceTiltCell>(meshFields2TypeAndString.at(MeshF_SeaSurfaceTiltCell).second, numElms_);
+
     oceanStressCell_ = MeshFView<MeshF_OceanStressCell>(meshFields2TypeAndString.at(MeshF_OceanStressCell).second, numElms_);
 
     iceAreaCategory_    = MeshFView<MeshF_IceAreaCategory>(meshFields2TypeAndString.at(MeshF_IceAreaCategory).second, numElms_, nIceCategories);

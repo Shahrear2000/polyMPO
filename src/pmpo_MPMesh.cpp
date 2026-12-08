@@ -524,6 +524,67 @@ void MPMesh::calculateOceanStress(const int useOceanStress, const double cosTurn
   pumipic::RecordTime("Ocean_Stress" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateSurfaceTilt(const int mode, const double gravity){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto surfaceTilt        = p_mesh->getMeshField<MeshF_SurfaceTilt>();
+  auto totalMassVtx       = p_mesh->getMeshField<MeshF_TotalMassVtx>();
+  auto oceanVelocity      = p_mesh->getMeshField<MeshF_OceanVelocity>();
+  auto solveVelocity      = p_mesh->getMeshField<MeshF_SolveVelocity>();
+  auto fVertex            = p_mesh->getMeshField<MeshF_FVertex>();
+  auto seaSurfaceTiltCell = p_mesh->getMeshField<MeshF_SeaSurfaceTiltCell>();
+  auto cellArea           = p_mesh->getMeshField<MeshF_CellArea>();
+  auto cellsOnVtx         = p_mesh->getMeshField<MeshF_CellsOnVtx>();
+  const int numElms      = p_mesh->getNumElements();
+  const int numVtxs      = p_mesh->getNumVertices();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  if(mode == 0){
+    //no surface tilt: zero on all vertices, as in no_surface_tilt
+    Kokkos::parallel_for("zeroSurfaceTilt", numVtxs, KOKKOS_LAMBDA(const int iVtx){
+      surfaceTilt(iVtx, 0) = 0.0;
+      surfaceTilt(iVtx, 1) = 0.0;
+    });
+  }
+  else{
+    Kokkos::parallel_for("calculateSurfaceTilt", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+      double su = 0.0, sv = 0.0;
+      if(solveVelocity(iVtx) == 1){
+        if(mode == 1){
+          //geostrophic, as in surface_tilt_geostrophic
+          surfaceTiltGeostrophicVtx(fVertex(iVtx, 0), totalMassVtx(iVtx, 0),
+                                    oceanVelocity(iVtx, 0), oceanVelocity(iVtx, 1), su, sv);
+        }
+        else{
+          //sea surface height gradient, as in surface_tilt_ssh_gradient:
+          //cell-area weighted average of the surrounding cells (seaice_interpolate_cell_to_vertex)
+          double sumU = 0.0, sumV = 0.0, totalArea = 0.0;
+          for(int i = 0; i < 3; i++){
+            const int iCell = cellsOnVtx(iVtx, i);
+            if(iCell < 0 || iCell >= numElms) continue;
+            const double area = cellArea(iCell, 0);
+            sumU      += area * seaSurfaceTiltCell(iCell, 0);
+            sumV      += area * seaSurfaceTiltCell(iCell, 1);
+            totalArea += area;
+          }
+          const double tiltU = (totalArea > 0.0) ? sumU / totalArea : 0.0;
+          const double tiltV = (totalArea > 0.0) ? sumV / totalArea : 0.0;
+          surfaceTiltSshGradientVtx(gravity, totalMassVtx(iVtx, 0), tiltU, tiltV, su, sv);
+        }
+      }
+      surfaceTilt(iVtx, 0) = su;
+      surfaceTilt(iVtx, 1) = sv;
+    });
+  }
+  Kokkos::fence();
+  pumipic::RecordTime("Surface_Tilt" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 

@@ -1045,6 +1045,12 @@ void polympo_calculateOceanStress_f(MPMesh_ptr p_mpmesh, const int useOceanStres
   ((polyMPO::MPMesh*)p_mpmesh)->calculateOceanStress(useOceanStress, cosTurn, sinTurn);
 }
 
+void polympo_calculateSurfaceTilt_f(MPMesh_ptr p_mpmesh, const int mode, const double gravity){
+  checkMPMeshValid(p_mpmesh);
+  PMT_ALWAYS_ASSERT(mode >= 0 && mode <= 2);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateSurfaceTilt(mode, gravity);
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -1807,6 +1813,20 @@ void polympo_setAirStressCell_f(MPMesh_ptr p_mpmesh, const int nCells, const dou
     h_airStressCell(i, 1) = vArray[i];
   }
   Kokkos::deep_copy(airStressCell, h_airStressCell);
+}
+
+void polympo_setSeaSurfaceTiltCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the halo-exchanged host cell sea surface tilt to the device
+  auto seaSurfaceTiltCell = p_mesh->getMeshField<polyMPO::MeshF_SeaSurfaceTiltCell>();
+  auto h_seaSurfaceTiltCell = Kokkos::create_mirror_view(seaSurfaceTiltCell);
+  for(int i=0; i<nCells; i++){
+    h_seaSurfaceTiltCell(i, 0) = uArray[i];
+    h_seaSurfaceTiltCell(i, 1) = vArray[i];
+  }
+  Kokkos::deep_copy(seaSurfaceTiltCell, h_seaSurfaceTiltCell);
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){
