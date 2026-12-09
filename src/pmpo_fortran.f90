@@ -558,6 +558,22 @@ module polympo
     real(c_double), value :: gravity
   end subroutine
 
+  subroutine polympo_calculateMasks(mpMesh, areaMin, massMin, isNoSlip, calcMasks) &
+             bind(C, NAME='polympo_calculateMasks_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    real(c_double), value :: areaMin, massMin
+    integer(c_int), value :: isNoSlip, calcMasks
+  end subroutine
+
+  subroutine polympo_getSolveVelocityMesh(mpMesh, nVertices, array) &
+             bind(C, NAME='polympo_getSolveVelocityMesh_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nVertices
+    type(c_ptr), value :: array
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding
@@ -1179,6 +1195,38 @@ module polympo
     type(c_ptr), value :: mpMesh
     integer(c_int), value :: nCells
     type(c_ptr), value :: uArray, vArray
+  end subroutine
+
+  subroutine polympo_setTotalMassCell(mpMesh, nCells, array) &
+             bind(C, NAME='polympo_setTotalMassCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: array
+  end subroutine
+
+  subroutine polympo_setIceAreaCellInitialCell(mpMesh, nCells, array) &
+             bind(C, NAME='polympo_setIceAreaCellInitialCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: array
+  end subroutine
+
+  subroutine polympo_setLandIceMask(mpMesh, nCells, array) &
+             bind(C, NAME='polympo_setLandIceMask_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: array
+  end subroutine
+
+  subroutine polympo_setLandIceMaskVertex(mpMesh, nVertices, array) &
+             bind(C, NAME='polympo_setLandIceMaskVertex_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nVertices
+    type(c_ptr), value :: array
   end subroutine
 
   subroutine polympo_setElasticTimeStep(mpMesh, elasticTimeStep) &

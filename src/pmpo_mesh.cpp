@@ -82,6 +82,8 @@ namespace polyMPO{
     fVertex_ = MeshFView<MeshF_FVertex>(meshFields2TypeAndString.at(MeshF_FVertex).second, numVtxs_);
 
     cellsOnVtx_ = MeshFView<MeshF_CellsOnVtx>(meshFields2TypeAndString.at(MeshF_CellsOnVtx).second, numVtxs_);
+
+    landIceMaskVertex_ = MeshFView<MeshF_LandIceMaskVertex>(meshFields2TypeAndString.at(MeshF_LandIceMaskVertex).second, numVtxs_);
     
     oceanStress_ = MeshFView<MeshF_OceanStress>(meshFields2TypeAndString.at(MeshF_OceanStress).second, numVtxs_);
     
@@ -119,6 +121,10 @@ namespace polyMPO{
     airStressCell_ = MeshFView<MeshF_AirStressCell>(meshFields2TypeAndString.at(MeshF_AirStressCell).second, numElms_);
 
     seaSurfaceTiltCell_ = MeshFView<MeshF_SeaSurfaceTiltCell>(meshFields2TypeAndString.at(MeshF_SeaSurfaceTiltCell).second, numElms_);
+
+    totalMassCell_ = MeshFView<MeshF_TotalMassCell>(meshFields2TypeAndString.at(MeshF_TotalMassCell).second, numElms_);
+
+    landIceMask_ = MeshFView<MeshF_LandIceMask>(meshFields2TypeAndString.at(MeshF_LandIceMask).second, numElms_);
 
     oceanStressCell_ = MeshFView<MeshF_OceanStressCell>(meshFields2TypeAndString.at(MeshF_OceanStressCell).second, numElms_);
 

@@ -47,6 +47,7 @@ enum MeshFieldIndex{
     MeshF_TotalMassFVtx,
     MeshF_FVertex,
     MeshF_CellsOnVtx,
+    MeshF_LandIceMaskVertex,
     MeshF_OceanStress,
     MeshF_OceanStressCell,
     MeshF_OceanStressCoeff,
@@ -55,6 +56,8 @@ enum MeshFieldIndex{
     MeshF_IceAreaCellInitial,
     MeshF_AirStressCell,
     MeshF_SeaSurfaceTiltCell,
+    MeshF_TotalMassCell,
+    MeshF_LandIceMask,
     MeshF_IceAreaCategory,
     MeshF_IceVolumeCategory,
     MeshF_SnowVolumeCategory,
@@ -99,6 +102,7 @@ template <> struct meshFieldToType < MeshF_SurfaceTilt       > { using type = Ko
 template <> struct meshFieldToType < MeshF_TotalMassFVtx     > { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_FVertex           > { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_CellsOnVtx        > { using type = Kokkos::View<int*[3]>; };
+template <> struct meshFieldToType < MeshF_LandIceMaskVertex > { using type = IntView; };
 template <> struct meshFieldToType < MeshF_OceanStress       > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_OceanStressCell   > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_OceanStressCoeff  > { using type = Kokkos::View<doubleSclr_t*>; };
@@ -107,6 +111,8 @@ template <> struct meshFieldToType < MeshF_OpenWaterArea     > { using type = Ko
 template <> struct meshFieldToType < MeshF_IceAreaCellInitial> { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_AirStressCell     > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_SeaSurfaceTiltCell> { using type = Kokkos::View<vec2d_t*>; };
+template <> struct meshFieldToType < MeshF_TotalMassCell     > { using type = Kokkos::View<doubleSclr_t*>; };
+template <> struct meshFieldToType < MeshF_LandIceMask       > { using type = IntView; };
 template <> struct meshFieldToType < MeshF_IceAreaCategory   > { using type = Kokkos::View<double**>; };
 template <> struct meshFieldToType < MeshF_IceVolumeCategory > { using type = Kokkos::View<double**>; };
 template <> struct meshFieldToType < MeshF_SnowVolumeCategory> { using type = Kokkos::View<double**>; };
@@ -148,6 +154,7 @@ const std::map<MeshFieldIndex, std::pair<MeshFieldType, std::string>> meshFields
         {MeshF_TotalMassFVtx,    {MeshFType_VtxBased,"MeshField_TotalMassFVtx"}},
         {MeshF_FVertex,          {MeshFType_VtxBased,"MeshField_FVertex"}},
         {MeshF_CellsOnVtx,       {MeshFType_VtxBased,"MeshField_CellsOnVertex"}},
+        {MeshF_LandIceMaskVertex,{MeshFType_VtxBased,"MeshField_LandIceMaskVertex"}},
         {MeshF_OceanStress,      {MeshFType_VtxBased,"MeshField_OceanStress"}},
         {MeshF_OceanStressCell,  {MeshFType_ElmBased,"MeshField_OceanStressCell"}},
         {MeshF_OceanStressCoeff, {MeshFType_VtxBased,"MeshField_OceanStressCoeff"}},
@@ -156,6 +163,8 @@ const std::map<MeshFieldIndex, std::pair<MeshFieldType, std::string>> meshFields
         {MeshF_IceAreaCellInitial,{MeshFType_ElmBased, "MeshField_IceAreaCellInitial"}},
         {MeshF_AirStressCell,    {MeshFType_ElmBased,"MeshField_AirStressCell"}},
         {MeshF_SeaSurfaceTiltCell,{MeshFType_ElmBased,"MeshField_SeaSurfaceTiltCell"}},
+        {MeshF_TotalMassCell,    {MeshFType_ElmBased,"MeshField_TotalMassCell"}},
+        {MeshF_LandIceMask,      {MeshFType_ElmBased,"MeshField_LandIceMask"}},
         {MeshF_IceAreaCategory,  {MeshFType_ElmBased,"MeshField_IceAreaCategory"}},
         {MeshF_IceVolumeCategory,{MeshFType_ElmBased,"MeshField_IceVolumeCategory"}},
         {MeshF_SnowVolumeCategory,{MeshFType_ElmBased,"MeshField_SnowVolumeCategory"}},
@@ -223,6 +232,7 @@ class Mesh {
     MeshFView<MeshF_TotalMassFVtx> totalMassFVtx_;
     MeshFView<MeshF_FVertex> fVertex_;
     MeshFView<MeshF_CellsOnVtx> cellsOnVtx_;
+    MeshFView<MeshF_LandIceMaskVertex> landIceMaskVertex_;
     MeshFView<MeshF_OceanStress> oceanStress_;
     MeshFView<MeshF_OceanStressCell> oceanStressCell_;
     MeshFView<MeshF_OceanStressCoeff> oceanStressCoeff_;
@@ -231,6 +241,8 @@ class Mesh {
     MeshFView<MeshF_IceAreaCellInitial> iceAreaCellInitial_;
     MeshFView<MeshF_AirStressCell> airStressCell_;
     MeshFView<MeshF_SeaSurfaceTiltCell> seaSurfaceTiltCell_;
+    MeshFView<MeshF_TotalMassCell> totalMassCell_;
+    MeshFView<MeshF_LandIceMask> landIceMask_;
     MeshFView<MeshF_IceAreaCategory> iceAreaCategory_;
     MeshFView<MeshF_IceVolumeCategory> iceVolumeCategory_;
     MeshFView<MeshF_SnowVolumeCategory> snowVolumeCategory_;
@@ -444,6 +456,9 @@ auto Mesh::getMeshField(){
     else if constexpr (index==MeshF_CellsOnVtx){
         return cellsOnVtx_;
     }
+    else if constexpr (index==MeshF_LandIceMaskVertex){
+        return landIceMaskVertex_;
+    }
     else if constexpr (index==MeshF_OceanStress){
         return oceanStress_;
     }
@@ -467,6 +482,12 @@ auto Mesh::getMeshField(){
     }
     else if constexpr (index==MeshF_SeaSurfaceTiltCell){
         return seaSurfaceTiltCell_;
+    }
+    else if constexpr (index==MeshF_TotalMassCell){
+        return totalMassCell_;
+    }
+    else if constexpr (index==MeshF_LandIceMask){
+        return landIceMask_;
     }
     else if constexpr (index==MeshF_IceAreaCategory){
         return iceAreaCategory_;

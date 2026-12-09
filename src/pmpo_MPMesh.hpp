@@ -339,6 +339,7 @@ class MPMesh{
     void calculateAirStress();
     void calculateOceanStress(const int useOceanStress, const double cosTurn, const double sinTurn);
     void calculateSurfaceTilt(const int mode, const double gravity);
+    void calculateMasks(const double areaMin, const double massMin, const int isNoSlip, const int calcMasks);
     void calculateStressDivergence();
 
     //Prints the selected halo-exchange path once, on rank 0

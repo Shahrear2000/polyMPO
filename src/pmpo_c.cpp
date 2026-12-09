@@ -1051,6 +1051,22 @@ void polympo_calculateSurfaceTilt_f(MPMesh_ptr p_mpmesh, const int mode, const d
   ((polyMPO::MPMesh*)p_mpmesh)->calculateSurfaceTilt(mode, gravity);
 }
 
+void polympo_calculateMasks_f(MPMesh_ptr p_mpmesh, const double areaMin, const double massMin, const int isNoSlip, const int calcMasks){
+  checkMPMeshValid(p_mpmesh);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateMasks(areaMin, massMin, isNoSlip, calcMasks);
+}
+
+void polympo_getSolveVelocityMesh_f(MPMesh_ptr p_mpmesh, const int nVertices, int* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumVertices()==nVertices);
+  //copy the device mask to the host array (for the CPU halo exchange and subcycle prep)
+  auto solveVelocity = p_mesh->getMeshField<polyMPO::MeshF_SolveVelocity>();
+  auto h_solveVelocity = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), solveVelocity);
+  for(int i=0; i<nVertices; i++)
+    array[i] = h_solveVelocity(i);
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -1827,6 +1843,54 @@ void polympo_setSeaSurfaceTiltCell_f(MPMesh_ptr p_mpmesh, const int nCells, cons
     h_seaSurfaceTiltCell(i, 1) = vArray[i];
   }
   Kokkos::deep_copy(seaSurfaceTiltCell, h_seaSurfaceTiltCell);
+}
+
+void polympo_setTotalMassCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the halo-exchanged host cell total mass to the device
+  auto totalMassCell = p_mesh->getMeshField<polyMPO::MeshF_TotalMassCell>();
+  auto h_totalMassCell = Kokkos::create_mirror_view(totalMassCell);
+  for(int i=0; i<nCells; i++)
+    h_totalMassCell(i, 0) = array[i];
+  Kokkos::deep_copy(totalMassCell, h_totalMassCell);
+}
+
+void polympo_setIceAreaCellInitialCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the halo-exchanged host initial cell ice area to the device
+  auto iceAreaCellInitial = p_mesh->getMeshField<polyMPO::MeshF_IceAreaCellInitial>();
+  auto h_iceAreaCellInitial = Kokkos::create_mirror_view(iceAreaCellInitial);
+  for(int i=0; i<nCells; i++)
+    h_iceAreaCellInitial(i, 0) = array[i];
+  Kokkos::deep_copy(iceAreaCellInitial, h_iceAreaCellInitial);
+}
+
+void polympo_setLandIceMask_f(MPMesh_ptr p_mpmesh, const int nCells, const int* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the host array to the device (set once at initialization)
+  auto landIceMask = p_mesh->getMeshField<polyMPO::MeshF_LandIceMask>();
+  auto h_landIceMask = Kokkos::create_mirror_view(landIceMask);
+  for(int i=0; i<nCells; i++)
+    h_landIceMask(i) = array[i];
+  Kokkos::deep_copy(landIceMask, h_landIceMask);
+}
+
+void polympo_setLandIceMaskVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, const int* array){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumVertices()==nVertices);
+  //copy the host array to the device (set once at initialization)
+  auto landIceMaskVertex = p_mesh->getMeshField<polyMPO::MeshF_LandIceMaskVertex>();
+  auto h_landIceMaskVertex = Kokkos::create_mirror_view(landIceMaskVertex);
+  for(int i=0; i<nVertices; i++)
+    h_landIceMaskVertex(i) = array[i];
+  Kokkos::deep_copy(landIceMaskVertex, h_landIceMaskVertex);
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){

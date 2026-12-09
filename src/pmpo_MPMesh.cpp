@@ -585,6 +585,80 @@ void MPMesh::calculateSurfaceTilt(const int mode, const double gravity){
   pumipic::RecordTime("Surface_Tilt" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateMasks(const double areaMin, const double massMin, const int isNoSlip, const int calcMasks){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto iceAreaCellInitial = p_mesh->getMeshField<MeshF_IceAreaCellInitial>();
+  auto totalMassCell      = p_mesh->getMeshField<MeshF_TotalMassCell>();
+  auto landIceMask        = p_mesh->getMeshField<MeshF_LandIceMask>();
+  auto landIceMaskVertex  = p_mesh->getMeshField<MeshF_LandIceMaskVertex>();
+  auto interiorVertex     = p_mesh->getMeshField<MeshF_InteriorVertex>();
+  auto iceAreaVertex      = p_mesh->getMeshField<MeshF_VtxMass>();   //vertex ice area (as polympo_setIceAreaVertex_f)
+  auto totalMassVtx       = p_mesh->getMeshField<MeshF_TotalMassVtx>();
+  auto solveStress        = p_mesh->getMeshField<MeshF_SolveStress>();
+  auto solveVelocity      = p_mesh->getMeshField<MeshF_SolveVelocity>();
+  auto cellArea           = p_mesh->getMeshField<MeshF_CellArea>();
+  auto cellsOnVtx         = p_mesh->getMeshField<MeshF_CellsOnVtx>();
+  auto elm2ElmConn        = p_mesh->getElm2ElmConn();
+  const int numElms      = p_mesh->getNumElements();
+  const int numVtxs      = p_mesh->getNumVertices();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  //interpolate ice area and total mass from cells to vertices (seaice_interpolate_cell_to_vertex)
+  Kokkos::parallel_for("interpolateMaskFields", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+    double sumArea = 0.0, sumMass = 0.0, totalArea = 0.0;
+    for(int i = 0; i < 3; i++){
+      const int iCell = cellsOnVtx(iVtx, i);
+      if(iCell < 0 || iCell >= numElms) continue;
+      const double area = cellArea(iCell, 0);
+      sumArea   += area * iceAreaCellInitial(iCell, 0);
+      sumMass   += area * totalMassCell(iCell, 0);
+      totalArea += area;
+    }
+    iceAreaVertex(iVtx, 0) = (totalArea > 0.0) ? sumArea / totalArea : 0.0;
+    totalMassVtx(iVtx, 0)  = (totalArea > 0.0) ? sumMass / totalArea : 0.0;
+  });
+
+  if(calcMasks){
+    //stress mask: cell or any neighbour has sufficient ice (stress_calculation_mask)
+    Kokkos::parallel_for("stressCalculationMask", numElms, KOKKOS_LAMBDA(const int iCell){
+      int mask = 0;
+      if(iceAreaCellInitial(iCell, 0) > areaMin && totalMassCell(iCell, 0) > massMin && landIceMask(iCell) == 0)
+        mask = 1;
+      else{
+        const int nNbr = elm2ElmConn(iCell, 0);
+        for(int j = 1; j <= nNbr; j++){
+          const int iNbr = elm2ElmConn(iCell, j) - 1;   //elm2ElmConn is 1-based
+          if(iNbr < 0 || iNbr >= numElms) continue;
+          if(iceAreaCellInitial(iNbr, 0) > areaMin && totalMassCell(iNbr, 0) > massMin && landIceMask(iNbr) == 0){
+            mask = 1;
+            break;
+          }
+        }
+      }
+      solveStress(iCell) = mask;
+    });
+
+    //velocity mask on owned vertices, 0 on halo vertices (velocity_calculation_mask)
+    Kokkos::parallel_for("velocityCalculationMask", numVtxs, KOKKOS_LAMBDA(const int iVtx){
+      int mask = 0;
+      if(iVtx < numVtxsOwned &&
+         (!isNoSlip || interiorVertex(iVtx) == 1) &&
+         landIceMaskVertex(iVtx) == 0 &&
+         iceAreaVertex(iVtx, 0) > areaMin && totalMassVtx(iVtx, 0) > massMin)
+        mask = 1;
+      solveVelocity(iVtx) = mask;
+    });
+  }
+  Kokkos::fence();
+  pumipic::RecordTime("Calculation_Masks" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 
