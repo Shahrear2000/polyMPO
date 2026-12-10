@@ -1067,6 +1067,11 @@ void polympo_getSolveVelocityMesh_f(MPMesh_ptr p_mpmesh, const int nVertices, in
     array[i] = h_solveVelocity(i);
 }
 
+void polympo_calculateOceanVelocityVertex_f(MPMesh_ptr p_mpmesh){
+  checkMPMeshValid(p_mpmesh);
+  ((polyMPO::MPMesh*)p_mpmesh)->calculateOceanVelocityVertex();
+}
+
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
   auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
@@ -1891,6 +1896,20 @@ void polympo_setLandIceMaskVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, co
   for(int i=0; i<nVertices; i++)
     h_landIceMaskVertex(i) = array[i];
   Kokkos::deep_copy(landIceMaskVertex, h_landIceMaskVertex);
+}
+
+void polympo_setOceanVelocityCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray){
+  checkMPMeshValid(p_mpmesh);
+  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
+  //copy the host cell ocean velocity to the device
+  auto oceanVelocityCell = p_mesh->getMeshField<polyMPO::MeshF_OceanVelocityCell>();
+  auto h_oceanVelocityCell = Kokkos::create_mirror_view(oceanVelocityCell);
+  for(int i=0; i<nCells; i++){
+    h_oceanVelocityCell(i, 0) = uArray[i];
+    h_oceanVelocityCell(i, 1) = vArray[i];
+  }
+  Kokkos::deep_copy(oceanVelocityCell, h_oceanVelocityCell);
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){

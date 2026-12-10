@@ -574,6 +574,12 @@ module polympo
     type(c_ptr), value :: array
   end subroutine
 
+  subroutine polympo_calculateOceanVelocityVertex(mpMesh) &
+             bind(C, NAME='polympo_calculateOceanVelocityVertex_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+  end subroutine
+
   subroutine polympo_setOceanVelocity(mpMesh, nComps, nVertices, uArray, vArray) &
              bind(C, NAME='polympo_setOceanVelocity_f')
     use :: iso_c_binding
@@ -1227,6 +1233,14 @@ module polympo
     type(c_ptr), value :: mpMesh
     integer(c_int), value :: nVertices
     type(c_ptr), value :: array
+  end subroutine
+
+  subroutine polympo_setOceanVelocityCell(mpMesh, nCells, uArray, vArray) &
+             bind(C, NAME='polympo_setOceanVelocityCell_f')
+    use :: iso_c_binding
+    type(c_ptr), value :: mpMesh
+    integer(c_int), value :: nCells
+    type(c_ptr), value :: uArray, vArray
   end subroutine
 
   subroutine polympo_setElasticTimeStep(mpMesh, elasticTimeStep) &

@@ -56,6 +56,7 @@ enum MeshFieldIndex{
     MeshF_IceAreaCellInitial,
     MeshF_AirStressCell,
     MeshF_SeaSurfaceTiltCell,
+    MeshF_OceanVelocityCell,
     MeshF_TotalMassCell,
     MeshF_LandIceMask,
     MeshF_IceAreaCategory,
@@ -111,6 +112,7 @@ template <> struct meshFieldToType < MeshF_OpenWaterArea     > { using type = Ko
 template <> struct meshFieldToType < MeshF_IceAreaCellInitial> { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_AirStressCell     > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_SeaSurfaceTiltCell> { using type = Kokkos::View<vec2d_t*>; };
+template <> struct meshFieldToType < MeshF_OceanVelocityCell > { using type = Kokkos::View<vec2d_t*>; };
 template <> struct meshFieldToType < MeshF_TotalMassCell     > { using type = Kokkos::View<doubleSclr_t*>; };
 template <> struct meshFieldToType < MeshF_LandIceMask       > { using type = IntView; };
 template <> struct meshFieldToType < MeshF_IceAreaCategory   > { using type = Kokkos::View<double**>; };
@@ -163,6 +165,7 @@ const std::map<MeshFieldIndex, std::pair<MeshFieldType, std::string>> meshFields
         {MeshF_IceAreaCellInitial,{MeshFType_ElmBased, "MeshField_IceAreaCellInitial"}},
         {MeshF_AirStressCell,    {MeshFType_ElmBased,"MeshField_AirStressCell"}},
         {MeshF_SeaSurfaceTiltCell,{MeshFType_ElmBased,"MeshField_SeaSurfaceTiltCell"}},
+        {MeshF_OceanVelocityCell,{MeshFType_ElmBased,"MeshField_OceanVelocityCell"}},
         {MeshF_TotalMassCell,    {MeshFType_ElmBased,"MeshField_TotalMassCell"}},
         {MeshF_LandIceMask,      {MeshFType_ElmBased,"MeshField_LandIceMask"}},
         {MeshF_IceAreaCategory,  {MeshFType_ElmBased,"MeshField_IceAreaCategory"}},
@@ -241,6 +244,7 @@ class Mesh {
     MeshFView<MeshF_IceAreaCellInitial> iceAreaCellInitial_;
     MeshFView<MeshF_AirStressCell> airStressCell_;
     MeshFView<MeshF_SeaSurfaceTiltCell> seaSurfaceTiltCell_;
+    MeshFView<MeshF_OceanVelocityCell> oceanVelocityCell_;
     MeshFView<MeshF_TotalMassCell> totalMassCell_;
     MeshFView<MeshF_LandIceMask> landIceMask_;
     MeshFView<MeshF_IceAreaCategory> iceAreaCategory_;
@@ -482,6 +486,9 @@ auto Mesh::getMeshField(){
     }
     else if constexpr (index==MeshF_SeaSurfaceTiltCell){
         return seaSurfaceTiltCell_;
+    }
+    else if constexpr (index==MeshF_OceanVelocityCell){
+        return oceanVelocityCell_;
     }
     else if constexpr (index==MeshF_TotalMassCell){
         return totalMassCell_;

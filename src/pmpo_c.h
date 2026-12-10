@@ -71,6 +71,7 @@ void polympo_calculateOceanStress_f(MPMesh_ptr p_mpmesh, const int useOceanStres
 void polympo_calculateSurfaceTilt_f(MPMesh_ptr p_mpmesh, const int mode, const double gravity);
 void polympo_calculateMasks_f(MPMesh_ptr p_mpmesh, const double areaMin, const double massMin, const int isNoSlip, const int calcMasks);
 void polympo_getSolveVelocityMesh_f(MPMesh_ptr p_mpmesh, const int nVertices, int* array);
+void polympo_calculateOceanVelocityVertex_f(MPMesh_ptr p_mpmesh);
 void polympo_getDivergenceShearCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* divergenceHost, double* shearHost);
 void polympo_getRidgeCell_f(MPMesh_ptr p_mpmesh, const int nCells, double* ridgeConvergenceHost, double* ridgeShearHost);
 void polympo_setOceanVelocity_f(MPMesh_ptr p_mpmesh, const int nComps, const int nVertices, const double* uArray, const double* vArray);
@@ -134,6 +135,7 @@ void polympo_setTotalMassCell_f(MPMesh_ptr p_mpmesh, const int nCells, const dou
 void polympo_setIceAreaCellInitialCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* array);
 void polympo_setLandIceMask_f(MPMesh_ptr p_mpmesh, const int nCells, const int* array);
 void polympo_setLandIceMaskVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, const int* array);
+void polympo_setOceanVelocityCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray);
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep);
 void polympo_setDynamicTimeStep_f(MPMesh_ptr p_mpmesh, const double dynamicTimeStep);
 void polympo_setSolveStressMesh_f(MPMesh_ptr p_mpmesh, const int nCells, int* array);

@@ -122,6 +122,8 @@ namespace polyMPO{
 
     seaSurfaceTiltCell_ = MeshFView<MeshF_SeaSurfaceTiltCell>(meshFields2TypeAndString.at(MeshF_SeaSurfaceTiltCell).second, numElms_);
 
+    oceanVelocityCell_ = MeshFView<MeshF_OceanVelocityCell>(meshFields2TypeAndString.at(MeshF_OceanVelocityCell).second, numElms_);
+
     totalMassCell_ = MeshFView<MeshF_TotalMassCell>(meshFields2TypeAndString.at(MeshF_TotalMassCell).second, numElms_);
 
     landIceMask_ = MeshFView<MeshF_LandIceMask>(meshFields2TypeAndString.at(MeshF_LandIceMask).second, numElms_);

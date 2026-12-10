@@ -659,6 +659,39 @@ void MPMesh::calculateMasks(const double areaMin, const double massMin, const in
   pumipic::RecordTime("Calculation_Masks" + std::to_string(self), timer.seconds());
 }
 
+void MPMesh::calculateOceanVelocityVertex(){
+  Kokkos::Timer timer;
+  int self;
+  MPI_Comm comm = p_MPs->getMPIComm();
+  MPI_Comm_rank(comm, &self);
+
+  //MeshFields
+  auto oceanVelocityCell = p_mesh->getMeshField<MeshF_OceanVelocityCell>();
+  auto oceanVelocity     = p_mesh->getMeshField<MeshF_OceanVelocity>();
+  auto cellArea          = p_mesh->getMeshField<MeshF_CellArea>();
+  auto cellsOnVtx        = p_mesh->getMeshField<MeshF_CellsOnVtx>();
+  const int numElms      = p_mesh->getNumElements();
+  //owned vertices only, as the CPU loop over nVerticesSolve
+  const int numVtxsOwned = p_mesh->getNumVerticesOwned();
+
+  //cell-area weighted average of the surrounding cells (seaice_interpolate_cell_to_vertex)
+  Kokkos::parallel_for("calculateOceanVelocityVertex", numVtxsOwned, KOKKOS_LAMBDA(const int iVtx){
+    double sumU = 0.0, sumV = 0.0, totalArea = 0.0;
+    for(int i = 0; i < 3; i++){
+      const int iCell = cellsOnVtx(iVtx, i);
+      if(iCell < 0 || iCell >= numElms) continue;
+      const double area = cellArea(iCell, 0);
+      sumU      += area * oceanVelocityCell(iCell, 0);
+      sumV      += area * oceanVelocityCell(iCell, 1);
+      totalArea += area;
+    }
+    oceanVelocity(iVtx, 0) = (totalArea > 0.0) ? sumU / totalArea : 0.0;
+    oceanVelocity(iVtx, 1) = (totalArea > 0.0) ? sumV / totalArea : 0.0;
+  });
+  Kokkos::fence();
+  pumipic::RecordTime("Ocean_Velocity_Vertex" + std::to_string(self), timer.seconds());
+}
+
 void MPMesh::calcBasis() {
   assert(p_mesh->getGeomType() == geom_spherical_surf);
 
