@@ -2394,8 +2394,9 @@ void polympo_setIceAreaCellInitialMP_f(MPMesh_ptr p_mpmesh, const int nComps, co
     auto mpAppID = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
 
     //Copy to device
-    kkViewHostU<const double**> iceAreaCellInitialMP_h(array, nComps, numMPs);
-    Kokkos::View<double**> iceAreaCellInitialMP_d("mpIceAreaCellInitial", nComps, numMPs);
+    auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+    auto iceAreaCellInitialMP_d = mpMeshObj->getMPStage(nComps, numMPs);
+    Kokkos::View<const double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> iceAreaCellInitialMP_h(array, nComps, numMPs);
     Kokkos::deep_copy(iceAreaCellInitialMP_d, iceAreaCellInitialMP_h);
 
     //Set in PS
@@ -2423,10 +2424,13 @@ void polympo_getIceAreaCellInitialCell_f(MPMesh_ptr p_mpmesh, const int nCells, 
 
     //copy the device to host
     auto field = p_mesh->getMeshField<polyMPO::MeshF_IceAreaCellInitial>();
-    auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-    for(int i=0; i<nCells; i++){
-        array[i] = h_field(i,0);
-    }
+    auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+    auto cellCopy = mpMeshObj->getCellStage(1, nCells);
+    Kokkos::parallel_for("getIceAreaCellInitialCell", nCells, KOKKOS_LAMBDA(const int i){
+      cellCopy(0, i) = field(i, 0);
+    });
+    Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, 1, nCells);
+    Kokkos::deep_copy(arrayHost, cellCopy);
 }
 
 void polympo_setAirStressCellMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double* uArray, double* vArray){
@@ -2444,11 +2448,13 @@ void polympo_setAirStressCellMP_f(MPMesh_ptr p_mpmesh, const int numMPs, double*
   auto airStressCellMP = p_MPs->getData<polyMPO::MPF_AirStressCell>();
   auto mpAppID         = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
 
-  //Copy U and V to device
+  //Copy U and V to device (stage is (numMPs, 2): U and V columns are contiguous)
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto uvStage = mpMeshObj->getMPStage(numMPs, 2);
+  auto uArray_d = Kokkos::subview(uvStage, Kokkos::ALL(), 0);
+  auto vArray_d = Kokkos::subview(uvStage, Kokkos::ALL(), 1);
   kkViewHostU<const double*> uArray_h(uArray, numMPs);
   kkViewHostU<const double*> vArray_h(vArray, numMPs);
-  Kokkos::View<double*> uArray_d("mpAirStressCellU", numMPs);
-  Kokkos::View<double*> vArray_d("mpAirStressCellV", numMPs);
   Kokkos::deep_copy(uArray_d, uArray_h);
   Kokkos::deep_copy(vArray_d, vArray_h);
 
@@ -2477,11 +2483,16 @@ void polympo_getAirStressCellCell_f(MPMesh_ptr p_mpmesh, const int nCells, doubl
 
   //copy the device to host
   auto field = p_mesh->getMeshField<polyMPO::MeshF_AirStressCell>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    uArray[i] = h_field(i,0);
-    vArray[i] = h_field(i,1);
-  }
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto uvStage = mpMeshObj->getCellStage(nCells, 2);
+  Kokkos::parallel_for("getAirStressCell", nCells, KOKKOS_LAMBDA(const int i){
+    uvStage(i, 0) = field(i, 0);
+    uvStage(i, 1) = field(i, 1);
+  });
+  kkViewHostU<double*> uArray_h(uArray, nCells);
+  kkViewHostU<double*> vArray_h(vArray, nCells);
+  Kokkos::deep_copy(uArray_h, Kokkos::subview(uvStage, Kokkos::ALL(), 0));
+  Kokkos::deep_copy(vArray_h, Kokkos::subview(uvStage, Kokkos::ALL(), 1));
 }
 
 void polympo_setIceAreaCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* array){
@@ -2496,13 +2507,14 @@ void polympo_setIceAreaCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, const
   auto iceAreaCategoryMP = p_MPs->getData<polyMPO::MPF_IceAreaCategory>();
   auto mpAppID           = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
   //Fortran layout is particle-major (each particle's nComps values contiguous)
-  kkViewHostU<const double**> iceAreaCategoryMP_h(array, nComps, numMPs);
-  Kokkos::View<double**> iceAreaCategoryMP_d("mpIceAreaCategory", nComps, numMPs);
-  Kokkos::deep_copy(iceAreaCategoryMP_d, iceAreaCategoryMP_h);
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto array_d = mpMeshObj->getMPStage(nComps, numMPs);
+  Kokkos::View<const double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, numMPs);
+  Kokkos::deep_copy(array_d, arrayHost);
   auto setIceAreaCategory = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
   if(mask){
     for(int comp=0; comp<nComps; comp++){
-      iceAreaCategoryMP(mp,comp) = iceAreaCategoryMP_d(comp, mpAppID(mp));
+      iceAreaCategoryMP(mp,comp) = array_d(comp, mpAppID(mp));
     }
   }
 };  
@@ -2519,12 +2531,14 @@ void polympo_getIceAreaCategoryCell_f(MPMesh_ptr p_mpmesh, const int nComps, con
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
   PMT_ALWAYS_ASSERT(nComps == nIceCategories);
   auto field = p_mesh->getMeshField<polyMPO::MeshF_IceAreaCategory>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    for(int comp=0; comp<nComps; comp++){
-      array[i*nComps + comp] = h_field(i,comp);
-    }
-  }
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto catCell = mpMeshObj->getCellStage(nComps, nCells);
+  Kokkos::parallel_for("getIceAreaCategoryCell", nCells, KOKKOS_LAMBDA(const int i){
+    for(int comp=0; comp<nComps; comp++)
+      catCell(comp, i) = field(i, comp);
+  });
+  Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, nCells);
+  Kokkos::deep_copy(arrayHost, catCell);
 }
 
 void polympo_setIceVolumeCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* array){
@@ -2538,13 +2552,15 @@ void polympo_setIceVolumeCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, con
   PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
   auto iceVolumeCategoryMP = p_MPs->getData<polyMPO::MPF_IceVolumeCategory>();
   auto mpAppID             = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
-  kkViewHostU<const double**> iceVolumeCategoryMP_h(array, nComps, numMPs);
-  Kokkos::View<double**> iceVolumeCategoryMP_d("mpIceVolumeCategory", nComps, numMPs);
-  Kokkos::deep_copy(iceVolumeCategoryMP_d, iceVolumeCategoryMP_h);
+  //Fortran layout is particle-major (each particle's nComps values contiguous)
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto array_d = mpMeshObj->getMPStage(nComps, numMPs);
+  Kokkos::View<const double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, numMPs);
+  Kokkos::deep_copy(array_d, arrayHost);
   auto setIceVolumeCategory = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
   if(mask){
     for(int comp=0; comp<nComps; comp++){
-      iceVolumeCategoryMP(mp,comp) = iceVolumeCategoryMP_d(comp, mpAppID(mp));
+      iceVolumeCategoryMP(mp,comp) = array_d(comp, mpAppID(mp));
     }
   }
 };
@@ -2560,12 +2576,14 @@ void polympo_getIceVolumeCategoryCell_f(MPMesh_ptr p_mpmesh, const int nComps, c
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
   PMT_ALWAYS_ASSERT(nComps == nIceCategories);
   auto field = p_mesh->getMeshField<polyMPO::MeshF_IceVolumeCategory>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    for(int comp=0; comp<nComps; comp++){
-      array[i*nComps + comp] = h_field(i,comp);
-    }
-  }
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto catCell = mpMeshObj->getCellStage(nComps, nCells);
+  Kokkos::parallel_for("getIceVolumeCategoryCell", nCells, KOKKOS_LAMBDA(const int i){
+    for(int comp=0; comp<nComps; comp++)
+      catCell(comp, i) = field(i, comp);
+  });
+  Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, nCells);
+  Kokkos::deep_copy(arrayHost, catCell);
 }
 
 void polympo_setSnowVolumeCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, const int numMPs, double* array){
@@ -2579,13 +2597,15 @@ void polympo_setSnowVolumeCategoryMP_f(MPMesh_ptr p_mpmesh, const int nComps, co
   PMT_ALWAYS_ASSERT(numMPs >= p_MPs->getCount());
   auto snowVolumeCategoryMP = p_MPs->getData<polyMPO::MPF_SnowVolumeCategory>();
   auto mpAppID              = p_MPs->getData<polyMPO::MPF_MP_APP_ID>();
-  kkViewHostU<const double**> snowVolumeCategoryMP_h(array, nComps, numMPs);
-  Kokkos::View<double**> snowVolumeCategoryMP_d("mpSnowVolumeCategory", nComps, numMPs);
-  Kokkos::deep_copy(snowVolumeCategoryMP_d, snowVolumeCategoryMP_h);
+  //Fortran layout is particle-major (each particle's nComps values contiguous)
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto array_d = mpMeshObj->getMPStage(nComps, numMPs);
+  Kokkos::View<const double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, numMPs);
+  Kokkos::deep_copy(array_d, arrayHost);
   auto setSnowVolumeCategory = PS_LAMBDA(const int& elm, const int& mp, const int& mask){
   if(mask){
     for(int comp=0; comp<nComps; comp++){
-      snowVolumeCategoryMP(mp,comp) = snowVolumeCategoryMP_d(comp, mpAppID(mp));
+      snowVolumeCategoryMP(mp,comp) = array_d(comp, mpAppID(mp));
     }
   }
 };
@@ -2601,12 +2621,14 @@ void polympo_getSnowVolumeCategoryCell_f(MPMesh_ptr p_mpmesh, const int nComps, 
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
   PMT_ALWAYS_ASSERT(nComps == nIceCategories);
   auto field = p_mesh->getMeshField<polyMPO::MeshF_SnowVolumeCategory>();
-  auto h_field = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), field);
-  for(int i=0; i<nCells; i++){
-    for(int comp=0; comp<nComps; comp++){
-      array[i*nComps + comp] = h_field(i,comp);
-    }
-  }
+  auto mpMeshObj = (polyMPO::MPMesh*)p_mpmesh;
+  auto catCell = mpMeshObj->getCellStage(nComps, nCells);
+  Kokkos::parallel_for("getSnowVolumeCategoryCell", nCells, KOKKOS_LAMBDA(const int i){
+    for(int comp=0; comp<nComps; comp++)
+      catCell(comp, i) = field(i, comp);
+  });
+  Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> arrayHost(array, nComps, nCells);
+  Kokkos::deep_copy(arrayHost, catCell);
 }
 
 

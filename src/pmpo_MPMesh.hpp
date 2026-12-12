@@ -758,6 +758,26 @@ class MPMesh{
     void beginP2CMapping() {p2cCacheActive = true; p2cCacheValid = false;}
     void endP2CMapping() {p2cCacheActive = false; p2cCacheValid = false;}
 
+    //Staging buffers for PCM field setters/getters, allocated once and reused
+    //across calls (grow only; each call takes a view of the exact size it needs)
+    using StageView = Kokkos::View<double**, Kokkos::LayoutLeft, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+    Kokkos::View<double*> mpStage;
+    Kokkos::View<double*> cellStage;
+
+    StageView getMPStage(const int nComps, const int numMPs){
+      const size_t n = (size_t)nComps * numMPs;
+      if(mpStage.extent(0) < n)
+        mpStage = Kokkos::View<double*>("mpStage", n);
+      return StageView(mpStage.data(), nComps, numMPs);
+    }
+
+    StageView getCellStage(const int nComps, const int nCells){
+      const size_t n = (size_t)nComps * nCells;
+      if(cellStage.extent(0) < n)
+        cellStage = Kokkos::View<double*>("cellStage", n);
+      return StageView(cellStage.data(), nComps, nCells);
+    }
+
     template<MaterialPointSlice MPSlice>
     void mapMPsToCells(){
       //MP field mesh field mapping
@@ -783,9 +803,9 @@ class MPMesh{
 
       //Reuse work buffers; allocate only on first call or if nElms changes
       if(p2cNMPsPerCell.extent(0) != (size_t)nElms){
-        p2cNMPsPerCell = Kokkos::View<int*>("nMPsPerCell", nElms);
-        p2cSumAreaMP = Kokkos::View<double*>("sumAreaMP", nElms);
-        p2cLsMatrices = Kokkos::View<double*[10]>("VtxMatrices", nElms);
+        p2cNMPsPerCell   = Kokkos::View<int*>("nMPsPerCell", nElms);
+        p2cSumAreaMP     = Kokkos::View<double*>("sumAreaMP", nElms);
+        p2cLsMatrices    = Kokkos::View<double*[10]>("VtxMatrices", nElms);
       }
       //Local copies: device lambdas must capture Views, not 'this'
       auto nMPsPerCell = p2cNMPsPerCell;
