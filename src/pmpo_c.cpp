@@ -1900,16 +1900,30 @@ void polympo_setLandIceMaskVertex_f(MPMesh_ptr p_mpmesh, const int nVertices, co
 
 void polympo_setOceanVelocityCell_f(MPMesh_ptr p_mpmesh, const int nCells, const double* uArray, const double* vArray){
   checkMPMeshValid(p_mpmesh);
-  auto p_mesh = ((polyMPO::MPMesh*)p_mpmesh)->p_mesh;
+  auto p_mpMesh = (polyMPO::MPMesh*)p_mpmesh;
+  auto p_mesh = p_mpMesh->p_mesh;
   PMT_ALWAYS_ASSERT(p_mesh->getNumElements()==nCells);
-  //copy the host cell ocean velocity to the device
-  auto oceanVelocityCell = p_mesh->getMeshField<polyMPO::MeshF_OceanVelocityCell>();
-  auto h_oceanVelocityCell = Kokkos::create_mirror_view(oceanVelocityCell);
-  for(int i=0; i<nCells; i++){
-    h_oceanVelocityCell(i, 0) = uArray[i];
-    h_oceanVelocityCell(i, 1) = vArray[i];
+
+  //reused device buffers, allocated only when the size changes
+  if((int)p_mpMesh->cellCopy0.extent(0) != nCells){
+    p_mpMesh->cellCopy0 = Kokkos::View<double*>("cellCopy0", nCells);
+    p_mpMesh->cellCopy1 = Kokkos::View<double*>("cellCopy1", nCells);
   }
-  Kokkos::deep_copy(oceanVelocityCell, h_oceanVelocityCell);
+  auto bufU = p_mpMesh->cellCopy0;
+  auto bufV = p_mpMesh->cellCopy1;
+
+  //contiguous host-to-device copies of the Fortran arrays (no host loop)
+  Kokkos::View<const double*, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> uHost(uArray, nCells);
+  Kokkos::View<const double*, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>> vHost(vArray, nCells);
+  Kokkos::deep_copy(bufU, uHost);
+  Kokkos::deep_copy(bufV, vHost);
+
+  //pack into the cell field on the device
+  auto oceanVelocityCell = p_mesh->getMeshField<polyMPO::MeshF_OceanVelocityCell>();
+  Kokkos::parallel_for("packOceanVelocityCell", nCells, KOKKOS_LAMBDA(const int i){
+    oceanVelocityCell(i, 0) = bufU(i);
+    oceanVelocityCell(i, 1) = bufV(i);
+  });
 }
 
 void polympo_setElasticTimeStep_f(MPMesh_ptr p_mpmesh, const double elasticTimeStep){

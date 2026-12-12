@@ -304,6 +304,8 @@ class MPMesh{
     Kokkos::View<double**> itdCopy2;
     Kokkos::View<double*>  psCopy0;                //reused MP-sized buffers for polympo_getPrincipalStressMP_f
     Kokkos::View<double*>  psCopy1;
+    Kokkos::View<double*>  cellCopy0;              //reused cell-sized buffers for cell setters (u, v components)
+    Kokkos::View<double*>  cellCopy1;
 
     //Not used currently
     std::map<MeshFieldIndex, std::function<void()>> reconstructSlice = std::map<MeshFieldIndex, std::function<void()>>();
